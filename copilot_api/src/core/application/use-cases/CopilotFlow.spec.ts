@@ -1,4 +1,4 @@
-import { PORTFOLIO_NOTICE, ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
+import { PORTFOLIO_MARK, ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { CachePort } from "../ports/out/CachePort";
 import { DatabasePort } from "../ports/out/DatabasePort";
@@ -23,7 +23,7 @@ describe("Copilot flow", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
 
     replies = {
-      plan: JSON.stringify({ needsData: true, needsDocuments: false, needsInsights: true }),
+      plan: JSON.stringify({ needsData: true, needsDocuments: false, needsInsights: true, onlyOwnPortfolio: true }),
       sql: "```sql\nSELECT 1\n```",
       insights: insights.join("|"),
       answer: "Answer",
@@ -114,7 +114,7 @@ describe("Copilot flow", () => {
   });
 
   const plan = (needsData: boolean, needsDocuments: boolean) =>
-    JSON.stringify({ needsData, needsDocuments, needsInsights: false });
+    JSON.stringify({ needsData, needsDocuments, needsInsights: false, onlyOwnPortfolio: true });
 
   it("answers from the documents, as whoever asked, without touching the database", async () => {
     replies.plan = plan(false, true);
@@ -158,14 +158,29 @@ describe("Copilot flow", () => {
     expect(response.answer).toBe("São 40 pedidos. Vale 5% [1].");
   });
 
-  it("warns a manager, and not an administrator, when the question goes beyond their portfolio", async () => {
-    replies.plan = JSON.stringify({ needsData: true, needsDocuments: false, needsInsights: false, beyondPortfolio: true });
+  const open = (needsData: boolean) =>
+    JSON.stringify({ needsData, needsDocuments: !needsData, needsInsights: false, onlyOwnPortfolio: false });
+
+  it("marks a manager's answer, not an administrator's, unless the question was about their own work", async () => {
+    replies.plan = open(true);
 
     const manager = await useCase.execute(new UserQuery("Quantos pedidos a empresa teve?", "3"));
     const admin = await useCase.execute(new UserQuery("Quantos pedidos a empresa teve?", "ADMIN", "ADMIN"));
 
-    expect(manager.answer).toBe(`${PORTFOLIO_NOTICE}\n\nAnswer`);
+    expect(manager.answer).toBe(`Answer\n\n${PORTFOLIO_MARK}`);
     expect(admin.answer).toBe("Answer");
+  });
+
+  it("marks an answer taken from a visit note, and not one taken from a policy", async () => {
+    replies.plan = open(false);
+    replies.answer = "Vale 5% [1].";
+
+    const policy = await useCase.execute(new UserQuery("Qual o desconto?", "3"));
+    search.mockResolvedValue([{ ...passage, customerId: 3 }]);
+    const note = await useCase.execute(new UserQuery("O que reclamaram?", "3"));
+
+    expect(policy.answer).toBe("Vale 5% [1].");
+    expect(note.answer).toBe(`Vale 5% [1].\n\n${PORTFOLIO_MARK}`);
   });
 
   it("keeps the sources when the response comes from the cache", async () => {

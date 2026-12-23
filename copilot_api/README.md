@@ -27,7 +27,7 @@ To try it without any key, set `LLM_PROVIDER=fake`: the whole flow runs against 
 
 | `LLM_PROVIDER` | Needs | Default model |
 |---|---|---|
-| `groq` | `GROQ_API_KEY`, free plan with daily limits | `openai/gpt-oss-120b` (`GROQ_MODEL`) |
+| `groq` | `GROQ_API_KEY`, free plan with daily limits | `openai/gpt-oss-120b`, falling back to `qwen/qwen3.8-27b` and `openai/gpt-oss-20b` when one is unavailable (`GROQ_MODEL`) |
 | `claude` | `ANTHROPIC_API_KEY`, paid | `claude-haiku-5-5` (`ANTHROPIC_MODEL`) |
 | `fake` | nothing | |
 

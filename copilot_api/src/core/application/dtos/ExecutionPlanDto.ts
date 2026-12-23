@@ -3,6 +3,6 @@ export interface ExecutionPlan {
   needsData: boolean;
   needsDocuments: boolean;
   needsInsights: boolean;
-  /** Asks about another manager, all managers or the whole company. */
-  beyondPortfolio?: boolean;
+  /** Clearly asks only about the person's own portfolio ("my customers"). */
+  onlyOwnPortfolio?: boolean;
 }

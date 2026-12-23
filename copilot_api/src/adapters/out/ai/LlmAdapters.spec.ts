@@ -1,6 +1,8 @@
 import { ClaudeAdapter } from "./ClaudeAdapter";
 import { FakeLlmAdapter } from "./FakeLlmAdapter";
+import { FallbackLlm } from "./FallbackLlm";
 import { GroqAdapter } from "./GroqAdapter";
+import { trackModels } from "../../../core/application/services/modelUsage";
 import { createLlm } from "./createLlm";
 
 const claudeCreate = jest.fn();
@@ -49,9 +51,45 @@ describe("GroqAdapter", () => {
   });
 });
 
+describe("fallback between Groq models", () => {
+  const llm = () => createLlm({ GROQ_API_KEY: "key", GROQ_MODEL: "first, second" });
+  const failWith = (status: number) => Object.assign(new Error(`status ${status}`), { status });
+  const reply = (content: string) => ({ choices: [{ message: { content } }] });
+
+  beforeEach(() => {
+    groqCreate.mockReset();
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  it.each([429, 503])("moves to the next model on status %s and records who answered", async status => {
+    groqCreate.mockRejectedValueOnce(failWith(status)).mockResolvedValueOnce(reply("<think>hm</think>the answer"));
+
+    const { result, models } = await trackModels(() => llm().complete(request));
+
+    expect(result).toBe("the answer");
+    expect(models).toEqual(["second"]);
+    expect(groqCreate.mock.calls.map(([body]) => body.model)).toEqual(["first", "second"]);
+  });
+
+  it("does not try another model when the request itself is wrong", async () => {
+    groqCreate.mockRejectedValueOnce(failWith(400));
+
+    await expect(llm().complete(request)).rejects.toThrow("status 400");
+    expect(groqCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when no model is available", async () => {
+    groqCreate.mockRejectedValue(failWith(429));
+
+    await expect(llm().complete(request)).rejects.toThrow("status 429");
+    expect(groqCreate).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("createLlm", () => {
   it("chooses the provider from the environment", () => {
-    expect(createLlm({ GROQ_API_KEY: "key" })).toBeInstanceOf(GroqAdapter);
+    expect(createLlm({ GROQ_API_KEY: "key" })).toBeInstanceOf(FallbackLlm);
+    expect(createLlm({ GROQ_API_KEY: "key", GROQ_MODEL: "one-model" })).toBeInstanceOf(GroqAdapter);
     expect(createLlm({ LLM_PROVIDER: "claude", ANTHROPIC_API_KEY: "key" })).toBeInstanceOf(ClaudeAdapter);
     expect(createLlm({ LLM_PROVIDER: "fake" })).toBeInstanceOf(FakeLlmAdapter);
   });

@@ -16,7 +16,7 @@ describe("ProcessCopilotQueryUseCase", () => {
   beforeEach(() => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
     assistant = {
-      generateExecutionPlan: jest.fn().mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: true }),
+      generateExecutionPlan: jest.fn().mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: true, onlyOwnPortfolio: true }),
       generateSql: jest.fn().mockResolvedValue("SELECT 1"),
       generateInsights: jest.fn().mockResolvedValue(["insight"]),
       generateFinalAnswer: jest.fn().mockResolvedValue("answer"),
@@ -40,7 +40,7 @@ describe("ProcessCopilotQueryUseCase", () => {
   });
 
   it("does not analyze when the plan only needs data", async () => {
-    assistant.generateExecutionPlan.mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: false });
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: false, onlyOwnPortfolio: true });
 
     await ask();
 
@@ -48,7 +48,7 @@ describe("ProcessCopilotQueryUseCase", () => {
   });
 
   it("does not touch the database for a general question", async () => {
-    assistant.generateExecutionPlan.mockResolvedValue({ needsData: false, needsDocuments: true, needsInsights: false });
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: false, needsDocuments: true, needsInsights: false, onlyOwnPortfolio: true });
 
     const response = await ask();
 

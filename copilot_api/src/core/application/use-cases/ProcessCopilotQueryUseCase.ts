@@ -6,8 +6,9 @@ import { CachePort } from "../ports/out/CachePort";
 import { DatabasePort } from "../ports/out/DatabasePort";
 import { resolveCitations } from "../services/citations";
 import { DocumentSearch } from "../services/DocumentSearch";
+import { trackModels } from "../services/modelUsage";
 
-export const PORTFOLIO_NOTICE = 'Atenção: só tenho acesso à sua carteira. O que vem abaixo não inclui a de outros gerentes.';
+export const PORTFOLIO_MARK = 'Alcance: apenas a sua carteira.';
 
 export interface Progress {
     step: 'cache' | 'plan' | 'documents' | 'sql' | 'insight' | 'answer';
@@ -23,6 +24,11 @@ export class ProcessCopilotQueryUseCase {
     ) {}
 
     async execute(query: UserQuery, onProgress: (progress: Progress) => void = () => {}): Promise<CopilotResponse> {
+        const { result, models } = await trackModels(() => this.answer(query, onProgress));
+        return result.fromCache ? result.response : this.remember(result.key, result.response.answeredBy(models));
+    }
+
+    private async answer(query: UserQuery, onProgress: (progress: Progress) => void) {
         const startTime = Date.now();
 
         if (!query.isValid()) throw new Error('Invalid query parameters');
@@ -35,7 +41,9 @@ export class ProcessCopilotQueryUseCase {
             try {
                 const parsed = JSON.parse(cachedData);
                 onProgress({ step: 'cache', status: 'Response retrieved from cache instantly!' });
-                return new CopilotResponse(parsed.answer, parsed.insights, parsed.generatedSql, Date.now() - startTime, parsed.sources);
+                const response = new CopilotResponse(
+                    parsed.answer, parsed.insights, parsed.generatedSql, Date.now() - startTime, parsed.sources, parsed.models);
+                return { response, key: cacheKey, fromCache: true };
             } catch (error) {
                 console.warn('[ProcessCopilotQueryUseCase] Error on cache:', error);
             }
@@ -55,27 +63,31 @@ export class ProcessCopilotQueryUseCase {
         ]);
 
         onProgress({ step: 'answer', status: 'Synthesizing the final answer...' });
-        const outside = plan.beyondPortfolio === true && viewer.role !== 'ADMIN';
-        // The model also has to know, or it calls the portfolio's numbers the company's right below the warning.
-        const question = outside
-            ? `${query.question}\n(Os dados e documentos abaixo são somente da minha carteira: chame-os de "sua carteira", nunca de empresa ou de outros gerentes.)`
+        // A manager's answer is marked unless the question was clearly about their own work: forgetting the
+        // mark would let a portfolio's numbers pass for the company's.
+        const mayMislead = viewer.role !== 'ADMIN' && plan.onlyOwnPortfolio !== true;
+        // The model also has to know, or it calls the portfolio's numbers the company's right above the mark.
+        const question = mayMislead && plan.needsData
+            ? `${query.question}\n(Sobre clientes e pedidos, os dados abaixo são somente da minha carteira: nunca os apresente como da empresa toda ou de outros gerentes.)`
             : query.question;
         const text = await this.assistant.generateFinalAnswer(question, data, insights, passages, viewer);
         const resolved = resolveCitations(text, passages);
-        // Written here and not asked of the model, which left it out when measured.
-        const answer = outside
-            ? `${PORTFOLIO_NOTICE}\n\n${resolved.answer}`
-            : resolved.answer;
+        // Policies and product sheets are the same for everyone; orders and visit notes are not.
+        const restricted = plan.needsData || resolved.sources.some(source => passages[source.number - 1]!.customerId !== null);
+        const answer = mayMislead && restricted ? `${resolved.answer}\n\n${PORTFOLIO_MARK}` : resolved.answer;
         const { sources } = resolved;
 
         const response = new CopilotResponse(answer, insights, sqlQuery, Date.now() - startTime, sources);
 
+        return { response, key: cacheKey, fromCache: false };
+    }
+
+    private async remember(key: string, response: CopilotResponse): Promise<CopilotResponse> {
         try {
-            await this.cachePort.set(cacheKey, JSON.stringify(response), 3600);
+            await this.cachePort.set(key, JSON.stringify(response), 3600);
         } catch (error) {
             console.warn('[ProcessCopilotQueryUseCase] Failed to write to cache:', error);
         }
-
         return response;
     }
 

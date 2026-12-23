@@ -22,12 +22,11 @@ Decide four things:
 - "needsDocuments": true if the answer needs a rule, a procedure, product information, or what was said or
   happened in a visit to a customer.
 - "needsInsights": true ONLY if needsData is true and an analysis of the result would help.
-- "beyondPortfolio": true if it asks about another manager or seller (named by name or by number, as in
-  "gerente 3" or "as vendas do João"), all of them, or the whole company,
-  and not only the person's own customers. "My customers" is false. A company policy or product is also false.
+- "onlyOwnPortfolio": true ONLY if the question says it is about the person's own work, in the first person,
+  as in "my customers", "how many orders did I get" or "minha carteira". In any doubt, false.
 A question may need both sources.
 
-Respond ONLY with JSON: {"needsData": true or false, "needsDocuments": true or false, "needsInsights": true or false, "beyondPortfolio": true or false}`,
+Respond ONLY with JSON: {"needsData": true or false, "needsDocuments": true or false, "needsInsights": true or false, "onlyOwnPortfolio": true or false}`,
             user: question
         });
 
@@ -113,8 +112,8 @@ Document passages:\n${documents || 'none'}`
             const { needsData, needsDocuments, needsInsights } = plan ?? {};
             if ([needsData, needsDocuments, needsInsights].every(value => typeof value === 'boolean')) {
                 // Answers come only from the two sources, so at least one is consulted.
-                const beyondPortfolio = plan.beyondPortfolio === true;
-                return { needsData, needsDocuments: needsDocuments || !needsData, needsInsights, beyondPortfolio };
+                const onlyOwnPortfolio = plan.onlyOwnPortfolio === true;
+                return { needsData, needsDocuments: needsDocuments || !needsData, needsInsights, onlyOwnPortfolio };
             }
         } catch {
             // handled below

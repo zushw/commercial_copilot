@@ -8,7 +8,7 @@ export class FakeLlmAdapter implements LlmPort {
     async complete({ task, user }: LlmRequest): Promise<string> {
         switch (task) {
             case 'plan':
-                return JSON.stringify({ needsData: true, needsDocuments: true, needsInsights: true });
+                return JSON.stringify({ needsData: true, needsDocuments: true, needsInsights: true, onlyOwnPortfolio: true });
             case 'sql':
                 return `SELECT c.company, count(o.id) AS orders
                     FROM customers c JOIN orders o ON o.customer_id = c.id

@@ -157,3 +157,8 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 **Visto no teste e ainda sem solução.** A consulta escrita pelo modelo muda de uma vez para outra: a contagem de pedidos da mesma carteira veio 191 e depois 201, e uma consulta falhou por usar uma coluna que não existe. A medição das respostas precisa cobrir isso.
 
 O limite gratuito do Groq para este modelo é de 100 pedidos por dia, confirmado pela própria mensagem de erro. Cada pergunta usa de 2 a 4.
+
+**Marca de alcance, no sentido inverso.** Em vez de tentar reconhecer a pergunta geral (e esquecer o aviso quando o modelo errava), toda resposta de gerente que use pedidos ou anotações de visita termina com "Alcance: apenas a sua carteira.", a não ser que a pergunta fale claramente do trabalho da própria pessoa ("meus clientes"). Se o modelo errar agora, o erro é uma marca a mais, e não uma a menos. Não testado com modelo de verdade.
+
+**Modelos de reserva.** O programa tenta o `gpt-oss-120b`, depois o `qwen3.8-27b` e depois o `gpt-oss-20b`, cada um com sua cota diária. Só troca quando o modelo está indisponível (limite, erro do servidor ou falta de conexão), nunca pelo que respondeu. A resposta registra quais modelos a escreveram. Para medir, define-se um só em `GROQ_MODEL`. Os dois de reserva foram pouco testados: só na classificação da pergunta.
+
