@@ -1,12 +1,12 @@
 import { ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { MessageBrokerPort } from "../ports/out/MessageBrokerPort";
-import { LlmPort } from "../ports/out/LlmPort";
+import { AssistantPort } from "../ports/out/AssistantPort";
 import { CachePort } from "../ports/out/CachePort";
 
 describe("ProcessCopilotQueryUseCase", () => {
   let mockBroker: jest.Mocked<MessageBrokerPort>;
-  let mockLlm: jest.Mocked<LlmPort>;
+  let mockLlm: jest.Mocked<AssistantPort>;
   let mockCache: jest.Mocked<CachePort>;
   let useCase: ProcessCopilotQueryUseCase;
 

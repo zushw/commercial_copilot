@@ -1,12 +1,12 @@
 import { MessageBrokerPort } from "../../../core/application/ports/out/MessageBrokerPort";
 import { DatabasePort } from "../../../core/application/ports/out/DatabasePort";
-import { LlmPort } from "../../../core/application/ports/out/LlmPort";
+import { AssistantPort } from "../../../core/application/ports/out/AssistantPort";
 
 export class CopilotWorkers {
     constructor (
         private broker: MessageBrokerPort,
         private dbPort: DatabasePort,
-        private llmPort: LlmPort
+        private assistant: AssistantPort
     ) {}
 
     public startListening(): void {
@@ -17,7 +17,7 @@ export class CopilotWorkers {
             progress({ step: 'sql', status: 'Starting data interpretation...' });
             const schema = await this.dbPort.getSchemaDefinition();
             progress({ step: 'sql', status: 'Generating SQL query...' });
-            const sqlQuery = await this.llmPort.generateSql(question, schema, managerId);
+            const sqlQuery = await this.assistant.generateSql(question, schema, managerId);
             progress({ step: 'sql', status: 'Accessing database...' });
             const data = await this.dbPort.executeReadQuery(sqlQuery);
             return { sqlQuery, data };
@@ -26,14 +26,14 @@ export class CopilotWorkers {
         this.broker.subscribe('WORKER:INSIGHT', async ({ question, data }, progress) => {
             console.log(`[Worker:INSIGHT] Generationg insights for data size: ${data.length}`);
             progress({ step: 'insight', status: `Analyzing  ${data.length} records to generate strategic insights...` });
-            const insight = await this.llmPort.generateInsights(question, data)
+            const insight = await this.assistant.generateInsights(question, data)
             return insight;
         });
 
         this.broker.subscribe('WORKER:ANSWER_COMPOSITION', async ({ question, data, insights }, progress) => {
             console.log(`[Worker:ANSWER_COMPOSITION] Crafting final human response...`);
             progress({ step: 'answer', status: 'Synthesizing the final answer...' });
-            const answer = await this.llmPort.generateFinalAnswer(question, data, insights);
+            const answer = await this.assistant.generateFinalAnswer(question, data, insights);
             return answer;
         });
     }
