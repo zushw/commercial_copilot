@@ -28,7 +28,7 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 | Ponto fraco | O que dizer hoje | Quando resolve |
 |---|---|---|
-| As três tarefas com dados dependem uma da outra, então quase nunca rodam ao mesmo tempo | O desenho permite paralelismo; o fluxo atual é uma fila. Não prometer ganho de velocidade | Sem etapa definida |
+| As três tarefas com dados dependem uma da outra, então quase nunca rodam ao mesmo tempo | Os passos são chamadas em sequência, porque cada um depende do anterior | Etapa 4: a fila que sugeria paralelismo saiu |
 | O modelo só vê o começo do resultado: 3.000 caracteres para as conclusões e 1.500 para a resposta | Com muitas linhas, a resposta ignora o resto sem avisar | Etapa 6, quando a resposta passa a ser medida |
 | Quando o Groq falhava, o texto de desculpas era guardado no cache e repetido por uma hora | Erro agora sobe e nada é guardado | Etapa 2 |
 | Sem documentos, a resposta a pedido de conselho vem do conhecimento geral do modelo, que sugere descontos que nenhuma política permite | Ainda não há de onde tirar as regras da empresa | Etapas 5 e 6 |
@@ -69,3 +69,16 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 **Dizer de quem são os dados.** No teste com o modelo de verdade, a pergunta "quantos pedidos a empresa inteira fez?" foi respondida com o total do gerente, como se fosse da empresa. Nada vazou, mas a resposta era falsa. O texto que pede a resposta agora diz que os dados são só da carteira de quem pergunta. Lição: permissão certa não garante resposta certa.
 
 **O que os testes não provam.** Que não existe falha. Provam que as tentativas que eu pensei são barradas, e por qual barreira.
+
+## Etapa 4, primeira parte: NestJS e fim da fila
+
+**NestJS só do lado de fora.** Os controladores, a verificação de acesso e a montagem das peças são NestJS. O caso de uso e o assistente não têm nenhum decorador do framework: eu os construo numa fábrica. Trocar de framework não mexeria neles. Como interfaces não existem quando o programa roda, cada porta tem um identificador próprio para o NestJS saber o que entregar.
+
+**Versão 11 do NestJS.** A 12 passou a usar o outro formato de módulos do Node, e adotá-la pediria migrar o projeto e a ferramenta de testes junto. A 11 é a linha anterior, ainda publicada.
+
+**Sem a fila.** A fila em memória imitava um sistema distribuído sem ser um: nada rodava em outro lugar e nada sobrevivia a uma queda. Foi nela o vazamento da etapa 1. Agora o caso de uso chama cada passo. Se um dia houver fila de verdade, ela entra com um motivo (volume, repetição em caso de falha).
+
+**O plano do modelo ficou menor.** Antes o modelo devolvia uma lista de tarefas com dependências, que na prática só tinha três formatos. Agora responde duas perguntas de sim ou não: precisa de dados? precisa de análise? Há menos como errar.
+
+**Testes pela porta da frente.** Há testes que sobem a aplicação inteira e fazem pedidos HTTP, trocando só modelo, banco e cache, inclusive dois pedidos simultâneos que terminam fora de ordem.
+

@@ -3,12 +3,7 @@ import { ExecutionPlan } from "../dtos/ExecutionPlanDto";
 import { AssistantPort } from "../ports/out/AssistantPort";
 import { LlmPort } from "../ports/out/LlmPort";
 
-const WORKERS = ['SQL_GEN', 'INSIGHT', 'ANSWER_COMPOSITION'];
-
-const FALLBACK_PLAN: ExecutionPlan = [
-    { worker: 'SQL_GEN', depends_on: null, task: 'Extract data' },
-    { worker: 'ANSWER_COMPOSITION', depends_on: 'SQL_GEN', task: 'Formulate final answer' }
-];
+const FALLBACK_PLAN: ExecutionPlan = { needsData: true, needsInsights: false };
 
 /** All the prompts live here, so every provider receives exactly the same text. */
 export class CopilotAssistant implements AssistantPort {
@@ -18,19 +13,15 @@ export class CopilotAssistant implements AssistantPort {
         const text = await this.llm.complete({
             task: 'plan',
             temperature: 0,
-            system: `You are the orchestrator of a copilot for the portfolio managers of a food wholesaler.
-Analyze the user's question and create an execution plan using these workers:
-- "SQL_GEN": extracts data. ONLY use it if the user asks for specific rows, numbers, lists of names or metrics from their database (e.g. "Who are my top 5?", "How many orders?").
-- "INSIGHT": analyzes data. ONLY use it if SQL_GEN is also in the plan.
-- "ANSWER_COMPOSITION": always required, as the final step.
+            system: `You plan how a copilot for the portfolio managers of a food wholesaler will answer a question.
+Decide two things:
+- "needsData": true ONLY if the question asks for specific rows, numbers, lists of names or metrics from their database (e.g. "Who are my top 5?", "How many orders?").
+- "needsInsights": true ONLY if needsData is true and an analysis of the result would help.
 
-Routing rules:
-1. For general business advice, negotiation strategies, concepts or "how-to" questions, DO NOT use "SQL_GEN".
-2. Words like "client", "orders" or "sales" do not by themselves mean you need SQL. Only use it to extract specific values.
-3. When rule 1 or 2 applies, the plan MUST contain only "ANSWER_COMPOSITION" (depends_on: null).
+For general business advice, negotiation strategies, concepts or "how-to" questions, both are false.
+Words like "client", "orders" or "sales" do not by themselves mean data is needed.
 
-Respond ONLY with a JSON array with this structure:
-[{ "worker": "WORKER_NAME", "depends_on": null | "OTHER_WORKER_NAME", "task": "what to do" }]`,
+Respond ONLY with JSON: {"needsData": true or false, "needsInsights": true or false}`,
             user: question
         });
 
@@ -101,9 +92,8 @@ Do not mention databases or SQL. Speak directly to the portfolio manager.`,
     private parsePlan(text: string): ExecutionPlan {
         try {
             const plan = JSON.parse(this.stripFences(text));
-            // A task for a worker that does not exist would never be answered.
-            if (Array.isArray(plan) && plan.length > 0 && plan.every(task => WORKERS.includes(task?.worker))) {
-                return plan;
+            if (typeof plan?.needsData === 'boolean' && typeof plan?.needsInsights === 'boolean') {
+                return { needsData: plan.needsData, needsInsights: plan.needsInsights };
             }
         } catch {
             // handled below

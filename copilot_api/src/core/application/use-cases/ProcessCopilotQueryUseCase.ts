@@ -1,94 +1,74 @@
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { CopilotResponse } from "../../domain/entities/CopilotResponse";
-import { MessageBrokerPort } from "../ports/out/MessageBrokerPort";
+import { Viewer } from "../../domain/entities/Viewer";
 import { AssistantPort } from "../ports/out/AssistantPort";
-import { TaskNode } from "../dtos/ExecutionPlanDto";
 import { CachePort } from "../ports/out/CachePort";
+import { DatabasePort } from "../ports/out/DatabasePort";
+
+export interface Progress {
+    step: 'cache' | 'plan' | 'sql' | 'insight' | 'answer';
+    status: string;
+}
 
 export class ProcessCopilotQueryUseCase {
     constructor(
-        private readonly broker: MessageBrokerPort,
         private readonly assistant: AssistantPort,
+        private readonly database: DatabasePort,
         private readonly cachePort: CachePort
     ) {}
 
-    async execute(query: UserQuery, onProgress?: (msg: string) => void): Promise<CopilotResponse> {
+    async execute(query: UserQuery, onProgress: (progress: Progress) => void = () => {}): Promise<CopilotResponse> {
         const startTime = Date.now();
 
         if (!query.isValid()) throw new Error('Invalid query parameters');
 
-        const report = (data: any) => {
-            if (onProgress) onProgress(JSON.stringify({ type: 'progress', ...data }));
+        const normalizedQuestion = query.question.toLowerCase().trim().replace(/\s+/g, ' ');
+        const cacheKey = `copilot:query:${query.portfolioManagerId}:${Buffer.from(normalizedQuestion).toString('base64')}`;
+
+        const cachedData = await this.cachePort.get(cacheKey);
+        if (cachedData) {
+            try {
+                const parsed = JSON.parse(cachedData);
+                onProgress({ step: 'cache', status: 'Response retrieved from cache instantly!' });
+                return new CopilotResponse(parsed.answer, parsed.insights, parsed.generatedSql, Date.now() - startTime);
+            } catch (error) {
+                console.warn('[ProcessCopilotQueryUseCase] Error on cache:', error);
+            }
         }
+
+        const viewer: Viewer = { managerId: query.portfolioManagerId, role: query.role };
+
+        onProgress({ step: 'plan', status: 'Analyzing the question intent...' });
+        const plan = await this.assistant.generateExecutionPlan(query.question);
+
+        let data: any[] = [];
+        let insights: string[] = [];
+        let sqlQuery = '';
+
+        if (plan.needsData) {
+            onProgress({ step: 'sql', status: 'Generating SQL query...' });
+            const schema = await this.database.getSchemaDefinition();
+            sqlQuery = await this.assistant.generateSql(query.question, schema, viewer);
+            onProgress({ step: 'sql', status: 'Accessing database...' });
+            data = await this.database.executeReadQuery(sqlQuery, viewer);
+
+            if (plan.needsInsights) {
+                onProgress({ step: 'insight', status: `Analyzing ${data.length} records...` });
+                insights = await this.assistant.generateInsights(query.question, data);
+            }
+        }
+
+        onProgress({ step: 'answer', status: 'Synthesizing the final answer...' });
+        const answer = await this.assistant.generateFinalAnswer(query.question, data, insights, viewer);
+
+        const response = new CopilotResponse(answer, insights, sqlQuery, Date.now() - startTime);
 
         try {
-            const normalizedQuestion = query.question.toLowerCase().trim().replace(/\s+/g, ' ');
-            const cacheKey = `copilot:query:${query.portfolioManagerId}:${Buffer.from(normalizedQuestion).toString('base64')}`;
-
-            const cachedData = await this.cachePort.get(cacheKey);
-            if (cachedData) {
-                try{
-                    const parsedData = JSON.parse(cachedData);
-                    report({ step: 'cache', status: 'Response retrieved from cache instantly!' });
-                    return new CopilotResponse(parsedData.answer, parsedData.insights, parsedData.generatedSql, Date.now() - startTime);
-                } catch (error: any) {
-                    console.warn('[ProcessCopilotQueryUseCase] Error on cache:', error)
-                }
-            }
-
-            report({ status: 'Analyzing the question intent...' });
-            const plan = await this.assistant.generateExecutionPlan(query.question);
-            console.log(`[Use Case] Execution Plan:`, JSON.stringify(plan, null, 2));
-
-            const taskPromises: Record<string, Promise<TaskNode[]>> = {};
-            const taskResults: Record<string, any> = {};
-
-            const executeTask = async (task: TaskNode) => {
-                if (task.depends_on && taskPromises[task.depends_on]) {
-                    await taskPromises[task.depends_on];
-                }
-
-                const payload: any = { question: query.question, managerId: query.portfolioManagerId, role: query.role };
-
-                if (task.worker === 'INSIGHT' && taskResults['SQL_GEN']) {
-                    payload.data = taskResults['SQL_GEN'].data;
-                }
-
-                if (task.worker === 'ANSWER_COMPOSITION') {
-                    payload.data = taskResults['SQL_GEN']?.data || []
-                    payload.insights = taskResults['INSIGHT'] || []
-                }
-
-                const result = await this.broker.request(`WORKER:${task.worker}`, payload, report);
-                taskResults[task.worker] = result;
-                return result;
-            };
-
-            plan.forEach(task => {
-                taskPromises[task.worker] = executeTask(task);
-            });
-
-            await Promise.all(Object.values(taskPromises));
-
-            const executionTimeMs = Date.now() - startTime;
-
-            const sqlQuery = taskResults['SQL_GEN']?.sqlQuery || '';
-            const insights = taskResults['INSIGHT'] || [];
-            const finalAnswer = taskResults['ANSWER_COMPOSITION'] || "Wasn't possible to generate the response.";
-
-            const finalResponse = new CopilotResponse(finalAnswer, insights, sqlQuery, executionTimeMs);
-
-            try {
-                await this.cachePort.set(cacheKey, JSON.stringify(finalResponse), 3600);
-            } catch (err) {
-                console.warn("[ProcessCopilotQueryUseCase] Failed to write to cache:", err);
-            }
-
-            return finalResponse;
-
-        } catch (error: any) {
-            console.error('[ProcessCopilotQueryUseCase] Error executing query:', error);
-            throw new Error(`Failed to process copilot query: ${error.message}`);
+            await this.cachePort.set(cacheKey, JSON.stringify(response), 3600);
+        } catch (error) {
+            console.warn('[ProcessCopilotQueryUseCase] Failed to write to cache:', error);
         }
+
+        return response;
     }
 }

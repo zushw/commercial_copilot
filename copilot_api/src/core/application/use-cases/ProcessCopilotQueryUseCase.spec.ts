@@ -1,224 +1,98 @@
 import { ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
 import { UserQuery } from "../../domain/entities/UserQuery";
-import { MessageBrokerPort } from "../ports/out/MessageBrokerPort";
 import { AssistantPort } from "../ports/out/AssistantPort";
 import { CachePort } from "../ports/out/CachePort";
+import { DatabasePort } from "../ports/out/DatabasePort";
 
 describe("ProcessCopilotQueryUseCase", () => {
-  let mockBroker: jest.Mocked<MessageBrokerPort>;
-  let mockLlm: jest.Mocked<AssistantPort>;
-  let mockCache: jest.Mocked<CachePort>;
+  let assistant: jest.Mocked<AssistantPort>;
+  let database: jest.Mocked<DatabasePort>;
+  let cache: jest.Mocked<CachePort>;
   let useCase: ProcessCopilotQueryUseCase;
 
+  const ask = (question = "Who are my best customers?", managerId = "3") =>
+    useCase.execute(new UserQuery(question, managerId));
+
   beforeEach(() => {
-    mockBroker = {
-      publish: jest.fn(),
-      subscribe: jest.fn(),
-      request: jest.fn(),
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    assistant = {
+      generateExecutionPlan: jest.fn().mockResolvedValue({ needsData: true, needsInsights: true }),
+      generateSql: jest.fn().mockResolvedValue("SELECT 1"),
+      generateInsights: jest.fn().mockResolvedValue(["insight"]),
+      generateFinalAnswer: jest.fn().mockResolvedValue("answer"),
     };
-
-    mockLlm = {
-      generateExecutionPlan: jest.fn(),
-      generateSql: jest.fn(),
-      generateInsights: jest.fn(),
-      generateFinalAnswer: jest.fn(),
+    database = {
+      getSchemaDefinition: jest.fn().mockResolvedValue("schema"),
+      executeReadQuery: jest.fn().mockResolvedValue([{ id: 1 }]),
     };
-
-    mockCache = {
-      get: jest.fn(),
-      set: jest.fn(),
-    };
-
-    useCase = new ProcessCopilotQueryUseCase(mockBroker, mockLlm, mockCache);
+    cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn() };
+    useCase = new ProcessCopilotQueryUseCase(assistant, database, cache);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
+  afterEach(() => jest.restoreAllMocks());
+
+  it("queries, analyzes and answers when the plan needs data and insights", async () => {
+    const response = await ask();
+
+    expect(database.executeReadQuery).toHaveBeenCalledWith("SELECT 1", { managerId: "3", role: "PORTFOLIO_MANAGER" });
+    expect(assistant.generateFinalAnswer).toHaveBeenCalledWith(expect.any(String), [{ id: 1 }], ["insight"], expect.anything());
+    expect(response).toMatchObject({ answer: "answer", insights: ["insight"], generatedSql: "SELECT 1" });
   });
 
-  it("should return cached response immediately when cache hit occurs", async () => {
+  it("does not analyze when the plan only needs data", async () => {
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: true, needsInsights: false });
 
-    const query = new UserQuery("What are my top 5 customers?", "manager-123");
+    await ask();
 
-    const cachedResponse = {
-      answer: "Cached answer: Customer A, B, C...",
-      insights: ["Cached insight"],
-      generatedSql: "SELECT * FROM customers LIMIT 5;",
-      executionTimeMs: 10,
-    };
-
-    mockCache.get.mockResolvedValueOnce(JSON.stringify(cachedResponse));
-
-
-    const result = await useCase.execute(query);
-
-
-    expect(mockCache.get).toHaveBeenCalledTimes(1);
-    expect(result.answer).toBe("Cached answer: Customer A, B, C...");
-
-    expect(mockLlm.generateExecutionPlan).not.toHaveBeenCalled();
-    expect(mockBroker.request).not.toHaveBeenCalled();
-    expect(mockCache.set).not.toHaveBeenCalled();
+    expect(assistant.generateInsights).not.toHaveBeenCalled();
   });
 
-  it("should generate execution plan and orchestrate workers when cache miss occurs", async () => {
+  it("does not touch the database for a general question", async () => {
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: false, needsInsights: false });
 
-    const query = new UserQuery("Summarize my portfolio", "manager-123");
+    const response = await ask();
 
-    mockCache.get.mockResolvedValueOnce(null);
-
-    mockLlm.generateExecutionPlan.mockResolvedValueOnce([
-      { worker: "ANSWER_COMPOSITION", depends_on: null, task: "Generate summary" },
-    ]);
-
-    mockBroker.request.mockResolvedValueOnce("Here is the summary of your portfolio.");
-
-
-    const result = await useCase.execute(query);
-
-
-    expect(mockCache.get).toHaveBeenCalledTimes(1);
-
-    expect(mockLlm.generateExecutionPlan).toHaveBeenCalledTimes(1);
-    expect(mockBroker.request).toHaveBeenCalledTimes(1);
-
-    expect(mockBroker.request).toHaveBeenCalledWith(
-      "WORKER:ANSWER_COMPOSITION",
-      expect.objectContaining({
-        managerId: "manager-123",
-      }),
-      expect.any(Function)
-    );
-
-    expect(result.answer).toBe("Here is the summary of your portfolio.");
-
-    expect(mockCache.set).toHaveBeenCalledTimes(1);
-    expect(mockCache.set).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.stringContaining("Here is the summary"),
-      3600
-    );
+    expect(database.executeReadQuery).not.toHaveBeenCalled();
+    expect(response.generatedSql).toBe("");
   });
 
-  it("should throw an error when query is invalid", async () => {
+  it("returns the cached response without calling the model", async () => {
+    cache.get.mockResolvedValue(JSON.stringify({ answer: "cached", insights: ["old"], generatedSql: "SELECT 2" }));
 
-    const invalidQuery = new UserQuery("", "manager-123");
-
-
-    await expect(useCase.execute(invalidQuery)).rejects.toThrow(
-      "Invalid query parameters"
-    );
-
-    expect(mockCache.get).not.toHaveBeenCalled();
-    expect(mockLlm.generateExecutionPlan).not.toHaveBeenCalled();
-    expect(mockBroker.request).not.toHaveBeenCalled();
+    await expect(ask()).resolves.toMatchObject({ answer: "cached", insights: ["old"] });
+    expect(assistant.generateExecutionPlan).not.toHaveBeenCalled();
+    expect(cache.set).not.toHaveBeenCalled();
   });
 
-  it("should ignore cache if cached content is invalid JSON and continue processing normally", async () => {
+  it("ignores a cached value that is not valid JSON", async () => {
+    cache.get.mockResolvedValue("INVALID_JSON");
 
-    const query = new UserQuery("List my customers", "manager-123");
-
-    mockCache.get.mockResolvedValueOnce("INVALID_JSON");
-
-    mockLlm.generateExecutionPlan.mockResolvedValueOnce([
-      { worker: "ANSWER_COMPOSITION", depends_on: null, task: "List customers" },
-    ]);
-
-    mockBroker.request.mockResolvedValueOnce("Here are your customers.");
-
-
-    const result = await useCase.execute(query);
-
-
-    expect(mockCache.get).toHaveBeenCalledTimes(1);
-    expect(mockLlm.generateExecutionPlan).toHaveBeenCalledTimes(1);
-    expect(mockBroker.request).toHaveBeenCalledTimes(1);
-
-    expect(result.answer).toBe("Here are your customers.");
-    expect(mockCache.set).toHaveBeenCalledTimes(1);
+    await expect(ask()).resolves.toMatchObject({ answer: "answer" });
   });
 
-  it("should throw if LLM fails to generate an execution plan", async () => {
+  it("keeps each viewer's cache apart", async () => {
+    await ask("Same question", "1");
+    await ask("Same question", "3");
 
-    const query = new UserQuery("Show revenue by region", "manager-123");
-
-    mockCache.get.mockResolvedValueOnce(null);
-
-    mockLlm.generateExecutionPlan.mockRejectedValueOnce(
-      new Error("LLM service unavailable")
-    );
-
-
-    await expect(useCase.execute(query)).rejects.toThrow(
-      "LLM service unavailable"
-    );
-
-    expect(mockBroker.request).not.toHaveBeenCalled();
-    expect(mockCache.set).not.toHaveBeenCalled();
+    const [first, second] = cache.set.mock.calls.map(([key]) => key);
+    expect(first).not.toBe(second);
   });
 
-  it("should throw if broker request fails during worker execution", async () => {
+  it("answers even if the cache cannot be written", async () => {
+    cache.set.mockRejectedValue(new Error("Redis write failed"));
 
-    const query = new UserQuery("Get sales trends", "manager-123");
-
-    mockCache.get.mockResolvedValueOnce(null);
-
-    mockLlm.generateExecutionPlan.mockResolvedValueOnce([
-      { worker: "ANSWER_COMPOSITION", depends_on: null, task: "Generate sales trends" },
-    ]);
-
-    mockBroker.request.mockRejectedValueOnce(new Error("Broker timeout"));
-
-
-    await expect(useCase.execute(query)).rejects.toThrow("Broker timeout");
-
-    expect(mockCache.set).not.toHaveBeenCalled();
+    await expect(ask()).resolves.toMatchObject({ answer: "answer" });
   });
 
-  it("should cache the final result after successful execution", async () => {
+  it.each(["generateExecutionPlan", "generateFinalAnswer"] as const)("does not cache when %s fails", async method => {
+    assistant[method].mockRejectedValue(new Error("model unavailable"));
 
-    const query = new UserQuery("Who are my best customers?", "manager-123");
-
-    mockCache.get.mockResolvedValueOnce(null);
-
-    mockLlm.generateExecutionPlan.mockResolvedValueOnce([
-      { worker: "ANSWER_COMPOSITION", depends_on: null, task: "Compute best customers" },
-    ]);
-
-    mockBroker.request.mockResolvedValueOnce("Your best customers are A, B and C.");
-
-
-    const result = await useCase.execute(query);
-
-
-    expect(result.answer).toBe("Your best customers are A, B and C.");
-
-    expect(mockCache.set).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      3600
-    );
+    await expect(ask()).rejects.toThrow("model unavailable");
+    expect(cache.set).not.toHaveBeenCalled();
   });
 
-  it("should not crash if cache.set fails after successful execution", async () => {
-
-    const query = new UserQuery("What is my revenue?", "manager-123");
-
-    mockCache.get.mockResolvedValueOnce(null);
-
-    mockLlm.generateExecutionPlan.mockResolvedValueOnce([
-      { worker: "ANSWER_COMPOSITION", depends_on: null, task: "Compute revenue" },
-    ]);
-
-    mockBroker.request.mockResolvedValueOnce("Your revenue is $10,000.");
-
-    mockCache.set.mockRejectedValueOnce(new Error("Redis write failed"));
-
-
-    const result = await useCase.execute(query);
-
-
-    expect(result.answer).toBe("Your revenue is $10,000.");
-    expect(mockCache.set).toHaveBeenCalledTimes(1);
+  it("rejects an empty question", async () => {
+    await expect(ask("")).rejects.toThrow("Invalid query parameters");
+    expect(cache.get).not.toHaveBeenCalled();
   });
 });
