@@ -25,12 +25,12 @@ Trechos: 63 por seção, 30 por tamanho fixo.
 ## Onde a forma em uso falha (grupo "escolha")
 
 Fora dos 5 primeiros:
+- 2: Posso dar um abatimento para um cliente antigo?
 - 7: O que acontece se o cliente não paga o boleto?
+- 9: O cliente recebeu um saco rasgado, o que faz?
 
 Entre os 5, mas não em primeiro:
-- 2: Posso dar um abatimento para um cliente antigo?
 - 5: Cliente que acabou de chegar pode pagar depois?
-- 9: O cliente recebeu um saco rasgado, o que faz?
 - 13: Consigo mandar uma carga hoje ainda?
 - 24: Quanto tempo dura a farinha?
 - 29: Qual cliente quer pagar em 45 dias?
