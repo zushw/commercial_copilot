@@ -15,7 +15,7 @@ export class CopilotController {
                 return;
             }
 
-            const userQuery = new UserQuery(question, managerId);
+            const userQuery = new UserQuery(question, managerId, req.user!.role);
 
             if (!userQuery.isValid()) {
                 res.status(400).json({ error: 'Invalid query parameters' });

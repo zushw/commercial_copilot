@@ -32,7 +32,9 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 | O modelo só vê o começo do resultado: 3.000 caracteres para as conclusões e 1.500 para a resposta | Com muitas linhas, a resposta ignora o resto sem avisar | Etapa 6, quando a resposta passa a ser medida |
 | Quando o Groq falhava, o texto de desculpas era guardado no cache e repetido por uma hora | Erro agora sobe e nada é guardado | Etapa 2 |
 | Sem documentos, a resposta a pedido de conselho vem do conhecimento geral do modelo, que sugere descontos que nenhuma política permite | Ainda não há de onde tirar as regras da empresa | Etapas 5 e 6 |
-| Login e permissão são simulados | A regra "só os seus dados" é um pedido ao modelo, não uma garantia | Etapas 3 e 4 |
+| Login simulado por senhas fixas | A permissão é garantida pelo banco, mas confia na identificação | Etapa 4 |
+| Quando o modelo recusa um pedido, o usuário vê um erro de "violação de segurança" | A análise recusa o texto de recusa por não ser SQL. Nada vaza, mas a mensagem é ruim | Etapa 4 |
+| A lista de funções permitidas pode recusar uma pergunta legítima | Prefiro recusar a mais; a lista aumenta quando acontecer | Etapa 6, com a medição |
 
 ## Etapa 2: rodar com um comando
 
@@ -51,3 +53,19 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 **Falha não vira resposta.** Antes, quando o modelo falhava, um texto de desculpas era tratado como resposta e guardado no cache. Agora o erro sobe e nada é guardado. O custo: uma falha só nas conclusões também derruba a pergunta inteira.
 
 **Plano inválido.** Se o modelo pedir um executor que não existe, o pedido ficaria esperando para sempre. O plano é conferido e, se for inválido, usa-se o padrão (consultar e responder).
+
+## Etapa 3: permissão garantida pelo código e pelo banco
+
+**O princípio.** O modelo escreve a consulta e pode ser enganado pela pergunta. Então a permissão não pode depender dele. A instrução de filtrar pelo gerente continua no texto, só para a resposta sair certa.
+
+**Regra por linha no PostgreSQL.** Cada tabela tem uma regra que mostra só as linhas do gerente que está perguntando; pedidos e itens seguem o cliente. Vale para qualquer consulta. Se ninguém for identificado, não aparece nada.
+
+**Como o banco sabe quem pergunta.** A aplicação abre uma transação, informa o gerente com `SET LOCAL`, roda a consulta e desfaz a transação. A informação morre ali, e por isso não passa para o próximo usuário que pegar a mesma conexão. Há um teste com 30 consultas misturadas. O `SET` não aceita parâmetro, então o número do gerente é conferido antes de entrar no texto.
+
+**Duas barreiras.** A regra por linha confia na informação de quem pergunta, e um `SELECT` poderia trocá-la chamando `set_config`. Primeira barreira: a consulta é lida pelo analisador do próprio PostgreSQL e precisa ser um único `SELECT`, só com tabelas e funções da lista. Segunda: o usuário de leitura não tem permissão para chamar `set_config`. Cada uma tem teste sem a outra.
+
+**Administrador.** Uma regra própria deixa ver tudo.
+
+**Dizer de quem são os dados.** No teste com o modelo de verdade, a pergunta "quantos pedidos a empresa inteira fez?" foi respondida com o total do gerente, como se fosse da empresa. Nada vazou, mas a resposta era falsa. O texto que pede a resposta agora diz que os dados são só da carteira de quem pergunta. Lição: permissão certa não garante resposta certa.
+
+**O que os testes não provam.** Que não existe falha. Provam que as tentativas que eu pensei são barradas, e por qual barreira.

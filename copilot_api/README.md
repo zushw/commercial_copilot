@@ -37,7 +37,7 @@ Without Docker for the API: `docker compose up -d postgres redis`, then `npm ci`
 
 ## Usage
 
-`token-gerente-silva` is a demo token for the manager with id `3`.
+`token-gerente-silva` is a demo token for the manager with id `3`, who only sees their own portfolio; `token-admin` sees every manager.
 
 ```bash
 curl -N -X POST http://localhost:3000/api/v1/copilot/ask \
