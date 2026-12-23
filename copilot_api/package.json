@@ -7,12 +7,14 @@
     "dev": "tsx src/main/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "jest --maxWorkers=2"
+    "test": "jest --maxWorkers=2",
+    "evaluate": "tsx src/evaluation/report.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@nestjs/testing": "^11.2.15",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",

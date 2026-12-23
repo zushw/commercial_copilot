@@ -33,6 +33,11 @@ jobs:
           cache: npm
           cache-dependency-path: copilot_api/package-lock.json
       - run: npm ci
+      - name: Cache the search model
+        uses: actions/cache@v5
+        with:
+          path: copilot_api/.models
+          key: models-multilingual-e5-small-q8
       - run: npm run typecheck
       - name: Load schema and sample data
         run: |
@@ -45,4 +50,5 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://copilot_reader:copilot_reader@localhost:5432/copilot
           TEST_AUTH_DATABASE_URL: postgresql://copilot_auth:copilot_auth@localhost:5432/copilot
+          TEST_INDEXER_DATABASE_URL: postgresql://copilot_indexer:copilot_indexer@localhost:5432/copilot
       - run: docker build -t copilot-api .

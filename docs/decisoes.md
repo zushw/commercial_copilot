@@ -109,3 +109,30 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 **Perguntas sem resposta.** Algumas tratam de assunto que não existe, outras de cliente de outra carteira. Medem se a busca evita mostrar o que não deve.
 
 **Dois grupos.** Um para escolher a forma de buscar e de cortar, outro guardado para conferir no fim, para não me enganar com um número ajustado às próprias perguntas.
+
+## Etapa 5, segunda parte: a busca
+
+**O modelo.** `multilingual-e5-small`, na versão compacta, rodando no próprio programa. Ele pede um prefixo diferente para pergunta e para trecho. Não comparei com outro modelo: é o próximo experimento possível.
+
+**Três buscas.** Por sentido (distância entre os vetores, no pgvector), por palavra (busca textual do PostgreSQL em português, aceitando qualquer palavra da pergunta) e a combinada, que junta as duas listas pela posição de cada trecho nelas (*reciprocal rank fusion*), sem precisar comparar notas de escalas diferentes.
+
+**O resultado.** A combinada colocou o trecho certo em primeiro bem mais vezes que as outras no grupo de escolha (68%, contra 50% só por sentido no corte por seção). Os dois cortes empataram na combinada; fiquei com o corte por seção, por ser mais simples e citar uma seção só. São 22 perguntas: cada uma vale quase 5 pontos.
+
+**Por que a busca por palavra é fraca aqui.** Hipótese, não testada: a nota do PostgreSQL não dá mais peso a palavra rara, e "cliente" aparece em quase todo documento. Um algoritmo que pesa a raridade (BM25) ou ignorar essa palavra são os candidatos a experimentar.
+
+**Permissão.** A tabela de trechos tem a mesma regra por linha: anotação de visita segue o cliente. O teste confere pelos dados de exemplo, e não pelo que o próprio banco diz.
+
+**Teste que segura a qualidade.** Roda a cada mudança no GitHub, sem modelo pago, e reprova se cair abaixo de um piso pouco menor que o medido.
+
+**O que ainda não está ligado.** A API não usa a busca, e subir o projeto não prepara os documentos. Isso entra na etapa 6. Por enquanto o modelo é uma dependência só de desenvolvimento; quando a API precisar dele, a imagem Docker terá de mudar de base, porque a atual (Alpine) não roda essa biblioteca.
+
+## Etapa 5: tentativas de melhorar que não entraram
+
+**Palavra rara com mais peso.** Cada palavra da pergunta passou a valer conforme aparece em menos trechos. Sozinha, a busca por palavra melhorou (certo em primeiro em 12 de 22, contra 8, no corte por seção). Combinada com a busca por sentido, quase não mudou nada. Não entrou.
+
+**Modelo maior (`multilingual-e5-base`, 279 MB contra 118).** Com corte por tamanho fixo, no grupo de escolha: certo entre os 5 em 21 de 22 (antes 19) e em primeiro em 16 (antes 15). No grupo guardado: 11 de 13 entre os 5 (antes 12) e 8 em primeiro (igual). Somando as 35, uma pergunta a mais em cada medida. O ganho do grupo de escolha não se repetiu, então não vale o dobro de tamanho.
+
+**O que isso ensina.** Entre várias combinações, alguma parece melhor por acaso nas perguntas usadas para escolher. Por isso o grupo guardado. Ele já foi consultado duas vezes e perde força a cada consulta: a próxima comparação precisa de perguntas novas.
+
+**Um detalhe a observar.** Os trechos de tamanho fixo têm em média o dobro de texto dos trechos por seção (321 contra 157 caracteres). Cinco deles levam mais texto ao modelo, o que favorece esse corte na conta "entre os 5".
+
