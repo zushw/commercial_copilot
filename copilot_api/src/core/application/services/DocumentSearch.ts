@@ -4,7 +4,8 @@ import { chunkDocuments, SourceDocument } from "./chunking";
 
 /** The configuration the application uses, chosen from docs/medicao-busca.md. */
 export const CHOSEN = { chunking: 'section', method: 'hybrid' } as const;
-const PASSAGES = 5;
+// How many passages the model reads: see "Etapa 6" in docs/decisoes.md.
+export const PASSAGES = 10;
 
 export class DocumentSearch {
     constructor(private readonly embedder: EmbedderPort, private readonly repository: KnowledgeRepository) {}

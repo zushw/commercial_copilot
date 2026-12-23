@@ -17,14 +17,16 @@ export class CopilotAssistant implements AssistantPort {
             system: `You plan how a copilot for the portfolio managers of a food wholesaler will answer a question.
 It has two sources: the database (customers, products, orders, amounts) and the company documents
 (commercial policies, product sheets and notes of visits to customers).
-Decide three things:
+Decide four things:
 - "needsData": true if the answer needs rows, numbers, lists of names or metrics from the database.
 - "needsDocuments": true if the answer needs a rule, a procedure, product information, or what was said or
   happened in a visit to a customer.
 - "needsInsights": true ONLY if needsData is true and an analysis of the result would help.
+- "beyondPortfolio": true if it asks about another manager or seller, all of them, or the whole company,
+  and not only the person's own customers. "My customers" is false. A company policy or product is also false.
 A question may need both sources.
 
-Respond ONLY with JSON: {"needsData": true or false, "needsDocuments": true or false, "needsInsights": true or false}`,
+Respond ONLY with JSON: {"needsData": true or false, "needsDocuments": true or false, "needsInsights": true or false, "beyondPortfolio": true or false}`,
             user: question
         });
 
@@ -81,7 +83,7 @@ Format them as a single list separated by the '|' character, with no numbers or 
         const scope = viewer.role === 'ADMIN'
             ? 'The data may cover every manager.'
             : `The data only covers the portfolio of the manager who is asking, and so do the visit notes. Never present them
-as the whole company or as another manager's: if the question asks for that, say you only have access to their own portfolio.`;
+as the whole company or as another manager's: call it "your portfolio".`;
 
         const documents = passages.map((passage, i) => `[${i + 1}] ${passage.content}`).join('\n\n');
 
@@ -110,7 +112,8 @@ Document passages:\n${documents || 'none'}`
             const { needsData, needsDocuments, needsInsights } = plan ?? {};
             if ([needsData, needsDocuments, needsInsights].every(value => typeof value === 'boolean')) {
                 // Answers come only from the two sources, so at least one is consulted.
-                return { needsData, needsDocuments: needsDocuments || !needsData, needsInsights };
+                const beyondPortfolio = plan.beyondPortfolio === true;
+                return { needsData, needsDocuments: needsDocuments || !needsData, needsInsights, beyondPortfolio };
             }
         } catch {
             // handled below

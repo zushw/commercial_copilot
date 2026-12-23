@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDocuments, loadQuestions, Question } from '../adapters/out/knowledge/loadKnowledge';
 import { Chunking, EmbedderPort, KnowledgeRepository, SearchMethod } from '../core/application/ports/out/KnowledgePorts';
-import { indexDocuments } from '../core/application/services/DocumentSearch';
+import { indexDocuments, PASSAGES } from '../core/application/services/DocumentSearch';
 import { Outcome } from '../core/application/services/retrievalMetrics';
 import { Viewer } from '../core/domain/entities/Viewer';
 
@@ -40,7 +40,7 @@ export async function run(
     for (const question of set) {
         const embedding = await embedder.embedQuestion(question.question);
         const chunks = await repository.search(ASKERS[question.asker], {
-            chunking, method, embedding, question: question.question, limit: 5,
+            chunking, method, embedding, question: question.question, limit: PASSAGES,
         });
         results.push({
             question,

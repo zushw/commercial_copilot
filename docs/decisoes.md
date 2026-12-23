@@ -150,3 +150,9 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 **Imagem maior.** A biblioteca do modelo não roda em Alpine, então a imagem passou para Debian e ficou com cerca de 1,6 GB, a maior parte em bibliotecas. Reduzir isso é uma tarefa em aberto.
 
+**Dez trechos, não cinco.** Com 5, o trecho certo chegava ao modelo em 31 das 35 perguntas; com 8 ou 10, em 33; com 15, em 34, quase dobrando o texto em relação a 8. O mercado varia: a Amazon manda 5 por padrão, a OpenAI devolve 10, e a Anthropic mediu 20 como o melhor em bases maiores que esta. Fiquei com 10, cerca de 1.600 caracteres por pergunta, o dobro de antes. A pergunta do abatimento para cliente antigo passou a ser respondida.
+
+**Aviso de carteira escrito pelo programa.** Quando um gerente pergunta pela empresa ou por outro gerente, a instrução ao modelo para avisar que só vê a própria carteira falhou no teste (ele disse que "a empresa recebeu 191 pedidos"). Agora o modelo só classifica a pergunta, e o programa escreve o aviso. No teste, o aviso apareceu nas perguntas de fora da carteira que foram respondidas e não apareceu nas outras. Foram poucas perguntas, uma vez cada.
+
+**Visto no teste e ainda sem solução.** A consulta escrita pelo modelo muda de uma vez para outra: a contagem de pedidos da mesma carteira veio 191 e depois 201, e uma consulta falhou por usar uma coluna que não existe. A medição das respostas precisa cobrir isso.
+

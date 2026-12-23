@@ -1,4 +1,4 @@
-import { ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
+import { PORTFOLIO_NOTICE, ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { CachePort } from "../ports/out/CachePort";
 import { DatabasePort } from "../ports/out/DatabasePort";
@@ -156,6 +156,16 @@ describe("Copilot flow", () => {
     const response = await useCase.execute(new UserQuery("Quantos pedidos?", "3"));
 
     expect(response.answer).toBe("São 40 pedidos. Vale 5% [1].");
+  });
+
+  it("warns a manager, and not an administrator, when the question goes beyond their portfolio", async () => {
+    replies.plan = JSON.stringify({ needsData: true, needsDocuments: false, needsInsights: false, beyondPortfolio: true });
+
+    const manager = await useCase.execute(new UserQuery("Quantos pedidos a empresa teve?", "3"));
+    const admin = await useCase.execute(new UserQuery("Quantos pedidos a empresa teve?", "ADMIN", "ADMIN"));
+
+    expect(manager.answer).toBe(`${PORTFOLIO_NOTICE}\n\nAnswer`);
+    expect(admin.answer).toBe("Answer");
   });
 
   it("keeps the sources when the response comes from the cache", async () => {
