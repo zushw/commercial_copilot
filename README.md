@@ -29,6 +29,14 @@ The model writes SQL, and a prompt can be manipulated, so **the permission does 
 
 The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.ts](copilot_api/src/adapters/out/persistence/PostgresDatabaseAdapter.spec.ts) and [assertSafeQuery.spec.ts](copilot_api/src/adapters/out/persistence/assertSafeQuery.spec.ts). This does **not** prevent prompt injection: it limits what an injected prompt can reach. What is still open is mapped in the [plan](PLANO.md).
 
+## Search over documents
+
+The retrieval half of a RAG: finding, among policies, product sheets and visit notes, the passages that answer a question. It is **not yet used by the API** (that is stage 6).
+
+- Embeddings come from `multilingual-e5-small`, running locally; search by meaning and by words (PostgreSQL) are combined.
+- Visit notes follow the same row level security as their customer.
+- Quality is measured on 40 questions with an answer key, comparing two ways of cutting the documents and three searches: [results](docs/medicao-busca.md) (in Portuguese). A test fails if quality drops.
+
 ## Architecture decisions
 
 **Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`, `UserRepository`, `PasswordHasher`, `TokenService`) and the adapters implement it. NestJS only wires them together: no core class carries a framework decorator. Most tests run without a database, Redis or API key.
@@ -56,7 +64,7 @@ copilot_api/src/
 │   ├── domain/entities/         UserQuery, CopilotResponse
 │   └── application/
 │       ├── use-cases/           ProcessCopilotQueryUseCase
-│       ├── services/            CopilotAssistant: the prompts
+│       ├── services/            prompts, chunking and search metrics
 │       ├── ports/out/           interfaces for model, database, cache and sign-in
 │       └── dtos/                execution plan
 ├── adapters/
@@ -66,9 +74,11 @@ copilot_api/src/
 │       ├── persistence/         PostgreSQL and the check of generated SQL
 │       ├── auth/                password hashing and tokens
 │       └── cache/               Redis with in-memory fallback
+├── evaluation/                  search measurement
 └── main/                        NestJS module and entry point
 
 copilot_api/db/init/             schema, sample data and permission rules
+copilot_api/knowledge/           fictional documents and the question set
 copilot_api/scripts/             sample data generator
 ```
 

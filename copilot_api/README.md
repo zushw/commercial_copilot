@@ -82,3 +82,15 @@ docker compose up -d postgres
 TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5434/copilot \
 TEST_AUTH_DATABASE_URL=postgresql://copilot_auth:copilot_auth@localhost:5434/copilot npm test
 ```
+
+## Measuring the search
+
+```bash
+docker compose up -d postgres
+npm run evaluate
+```
+
+It downloads the embedding model on the first run (about 120 MB, into `.models/`), indexes the documents of [knowledge](knowledge) both ways and rewrites [docs/medicao-busca.md](../docs/medicao-busca.md). The quality test also needs `TEST_INDEXER_DATABASE_URL=postgresql://copilot_indexer:copilot_indexer@localhost:5434/copilot`.
+
+A database created before this step needs `docker compose down -v`.
+
