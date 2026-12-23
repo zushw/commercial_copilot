@@ -1,79 +1,38 @@
-# Commercial Copilot - Financial Portfolio Assistant
+# Commercial Copilot
 
-## 1. Project Overview
+[![CI](https://github.com/zushw/commercial_copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/zushw/commercial_copilot/actions/workflows/ci.yml)
 
-This project is a technical solution for a **Commercial Copilot** designed for portfolio managers in a financial institution. The system aims to provide real-time insights, performance analysis, and decision-making support for merchant data.
+A back-end that answers a portfolio manager's questions about customers and orders in natural language. An LLM plans the steps, writes the SQL query, extracts insights from the result and writes the answer, which is streamed back over Server-Sent Events.
 
-## 2. Problem Diagnosis
+It started as a technical assessment and is being evolved from there, following the [evolution plan](PLANO.md) (in Portuguese).
 
-### The legacy system faces significant bottlenecks:
-- **High Latency**: Sequential processing leads to slow response times.
-- **Scalability Issues**: Difficulty handling increasing user volumes.
-- **Fragility**: Lack of resilience during failures.
-- **Security Risks**: Unstructured data access protocols.
-- **Observability Gap**: Lack of transparency in how responses are generated.
+## What exists today
 
-## 3. Proposed Architecture: Hexagonal (Ports & Adapters)
+- TypeScript and Express, organized as Ports & Adapters: the use case knows interfaces, not MySQL, Redis or the LLM provider.
+- Plan-and-execute flow: the model returns a list of tasks with dependencies, and an in-process message broker dispatches them to workers.
+- LLM adapters for Groq (the one wired in) and Gemini.
+- MySQL for data, Redis for caching answers, with an in-memory fallback.
+- Jest tests for the use case and the message broker, type check and tests on GitHub Actions.
+- Dockerfile and Docker Compose.
 
-To solve these issues and ensure the system's evolution, we are implementing **Hexagonal Architecture** combined with **SOLID** principles.
+## Known limitations
 
-**Key Benefits**:
-- **Decoupling**: Business logic is independent of external tools (LLMs, MySQL, Express).
-- **Testability**: Ports allow easy mocking of external services for high-quality testing.
-- **Async/Parallel Processing**: Transitioning from sequential to non-blocking operations to improve performance.
+This is not safe to expose to real users or real data.
 
-## 4. Technical Decisions
+| Limitation | Addressed in |
+|---|---|
+| No schema or sample data in the repository: you need your own MySQL database | Stage 2 |
+| The configured Groq model was retired for free and developer accounts on 2026-08-16 | Stage 2 |
+| "Each manager sees only their own data" is only an instruction in the prompt; the code does not enforce it | Stage 3 |
+| The only check on the generated SQL is that it starts with `SELECT` | Stage 3 |
+| Authentication compares the request with two hardcoded demo tokens | Stage 4 |
 
-### A. Asynchronous & Parallel Strategy
-To reduce response time, the system utilizes Node.js non-blocking I/O. The **Orchestrator** triggers parallel workers for Data Fetching (SQL) and Insight Generation, consolidating results at the end.
+Retrieval over documents (with measured quality) and an MCP server are planned for stages 5 to 7.
 
-### B. LLM Integration (Text-to-SQL & Insights)
-The system leverages LLMs to interpret natural language, generating structured SQL queries for the **Database**. This ensures high flexibility in answering complex business questions.
+## Running it
 
-### C. Security & RBAC
-Access to data is filtered through a **Role-Based Access Control (RBAC)** layer, ensuring that portfolio managers only access data relevant to their assigned customers.
+Setup, endpoint and tests are described in [copilot_api/README.md](copilot_api/README.md).
 
-### D. Observability & Transparency
-Integrated **Distributed Tracing** and structured logging provide full visibility into the AI's "Chain of Thought" and the final SQL execution, resolving the "black box" issue.
+## Diagrams
 
-## 5. Project Structure
-
-```
-src/
-├── core/                               # The Hexagon (Logic)
-│   ├── domain/                         # Enterprise Business Rules
-│   │   ├── entities/                   # Domain Models 
-│   │   ├── services/                   # Domain Services
-│   │   └── exceptions/                 # Business-specific errors
-│   └── application/                    # Application Business Rules
-│       ├── use-cases/                  # Orchestrators
-│       ├── ports/                      # The Boundaries (Interfaces)
-│       │   ├── in/                     # Primary Ports (API/Worker contracts)
-│       │   └── out/                    # Secondary Ports (DB/AI/Messaging contracts)
-│       └── dtos/                       # Data Contracts (Input/Output schemas)
-│
-├── adapters/                           # Outside the Hexagon (Implementation)
-│   ├── in/                             # Drivers (Triggers the Core)
-│   │   ├── http/                       # Express Controllers / Middlewares 
-│   │   └── workers/                    # Queue Consumers (Background tasks)
-│   └── out/                            # Driven (Called by the Core)
-│       ├── persistence/                # Database Implementation
-│       ├── ai/                         # LLM Providers
-│       └── messaging/                  # Event Publishers (Queue Producers)
-│
-├── common/                             # Cross-cutting Concerns
-│   ├── logger/                         # Observability & Tracing
-│   ├── errors/                         # Global Application Errors
-│   └── utils/                          # Non-business utility functions
-│
-└── main/                               # Composition Root (Framework & DI)
-    ├── config/                         # Environment variables & Database setup
-    ├── factories/                      # Dependency Injection wire-up
-    └── server.ts                       # Entry point (Server startup)
-```
-
-## 6. Infrastructure & DevOps
-
-- **Containerization**: Fully Dockerized for scalability and environment parity.
-- **CI/CD Pipeline**: Automated testing and deployment via GitHub Actions.
-- **Database**: Hosted on AWS RDS.
+The files in [`diagrams/`](diagrams) are the **target design drawn at the start of the project**, not a description of the current system. AWS, Kubernetes, deployment pipelines and observability tooling were never implemented.

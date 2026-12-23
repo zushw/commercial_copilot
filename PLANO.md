@@ -1,6 +1,6 @@
 # Plano de evolução do Commercial Copilot
 
-Situação: **aprovado em 23/12/2026.** Etapa 1 em andamento.
+Situação: **aprovado em 23/12/2026.** Etapa 1 feita no ramo `etapa-1-consertos`, ainda não enviada ao GitHub.
 
 ## O que o projeto passa a ser
 
