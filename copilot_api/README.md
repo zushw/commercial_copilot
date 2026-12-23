@@ -4,7 +4,7 @@ Overview and known limitations are in the [main README](../README.md).
 
 ## How a question is processed
 
-1. The controller authenticates the request and opens a Server-Sent Events stream.
+1. A guard checks the token, and the controller opens a Server-Sent Events stream.
 2. The use case returns a cached answer for the same manager and question, if there is one (one hour).
 3. Otherwise the model says what the question needs: data, analysis of the data, both or neither. General business questions skip the database.
 4. When data is needed, the model writes a query, which is checked and run; the analysis comes from its result.
@@ -37,16 +37,33 @@ Without Docker for the API: `docker compose up -d postgres redis`, then `npm ci`
 
 ## Usage
 
-`token-gerente-silva` is a demo token for the manager with id `3`, who only sees their own portfolio; `token-admin` sees every manager.
+The local database comes with three demo accounts, all with the password `copilot-demo-2026`:
+
+| Email | Role | Sees |
+|---|---|---|
+| `carla@example.com` | manager | portfolio 3 |
+| `ana@example.com` | manager | portfolio 1 |
+| `admin@example.com` | administrator | every portfolio |
+
+Sign in, then ask. The token lasts 15 minutes.
 
 ```bash
+TOKEN=$(curl -s -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "carla@example.com", "password": "copilot-demo-2026"}' | node -pe "JSON.parse(require('fs').readFileSync(0)).accessToken")
+
 curl -N -X POST http://localhost:3000/api/v1/copilot/ask \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer token-gerente-silva" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"question": "Which are my 5 best customers by order value in 2026?"}'
 ```
 
-`GET /health` returns the service status.
+| Endpoint | Who | Limit per minute |
+|---|---|---|
+| `POST /api/v1/auth/login` | anyone | 5 per address |
+| `POST /api/v1/copilot/ask` | signed in, question of up to 500 characters | 10 per user |
+| `POST /api/v1/users` | administrator: `email`, `password` (12+), `role`, `managerId` | |
+| `GET /health` | anyone | |
 
 ## Tests
 
@@ -62,5 +79,6 @@ The database tests are skipped unless `TEST_DATABASE_URL` points to a database w
 
 ```bash
 docker compose up -d postgres
-TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5434/copilot npm test
+TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5434/copilot \
+TEST_AUTH_DATABASE_URL=postgresql://copilot_auth:copilot_auth@localhost:5434/copilot npm test
 ```

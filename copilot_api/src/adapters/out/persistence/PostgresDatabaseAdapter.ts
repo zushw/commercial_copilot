@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import { DatabasePort } from '../../../core/application/ports/out/DatabasePort';
 import { Viewer } from '../../../core/domain/entities/Viewer';
 import { assertSafeQuery } from './assertSafeQuery';
+import { RefusedQueryError } from '../../../core/domain/errors/errors';
 
 export class PostgresDatabaseAdapter implements DatabasePort {
     private pool: Pool;
@@ -37,7 +38,7 @@ export class PostgresDatabaseAdapter implements DatabasePort {
     private identify({ role, managerId }: Viewer): string {
         if (role === 'ADMIN') return "SET LOCAL app.role = 'ADMIN'";
         if (!/^[1-9][0-9]{0,8}$/.test(managerId)) {
-            throw new Error('Security Violation: invalid manager id.');
+            throw new RefusedQueryError('invalid manager id');
         }
         return `SET LOCAL app.manager_id = ${managerId}`;
     }

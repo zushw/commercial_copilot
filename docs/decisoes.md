@@ -32,8 +32,8 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 | O modelo só vê o começo do resultado: 3.000 caracteres para as conclusões e 1.500 para a resposta | Com muitas linhas, a resposta ignora o resto sem avisar | Etapa 6, quando a resposta passa a ser medida |
 | Quando o Groq falhava, o texto de desculpas era guardado no cache e repetido por uma hora | Erro agora sobe e nada é guardado | Etapa 2 |
 | Sem documentos, a resposta a pedido de conselho vem do conhecimento geral do modelo, que sugere descontos que nenhuma política permite | Ainda não há de onde tirar as regras da empresa | Etapas 5 e 6 |
-| Login simulado por senhas fixas | A permissão é garantida pelo banco, mas confia na identificação | Etapa 4 |
-| Quando o modelo recusa um pedido, o usuário vê um erro de "violação de segurança" | A análise recusa o texto de recusa por não ser SQL. Nada vaza, mas a mensagem é ruim | Etapa 4 |
+| Login simulado por senhas fixas | Resolvido: login com senha e credencial assinada | Etapa 4 |
+| Quando o modelo recusa um pedido, o usuário vê um erro de "violação de segurança" | O usuário agora recebe "este pedido não pode ser respondido" | Etapa 4 |
 | A lista de funções permitidas pode recusar uma pergunta legítima | Prefiro recusar a mais; a lista aumenta quando acontecer | Etapa 6, com a medição |
 
 ## Etapa 2: rodar com um comando
@@ -81,4 +81,22 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 **O plano do modelo ficou menor.** Antes o modelo devolvia uma lista de tarefas com dependências, que na prática só tinha três formatos. Agora responde duas perguntas de sim ou não: precisa de dados? precisa de análise? Há menos como errar.
 
 **Testes pela porta da frente.** Há testes que sobem a aplicação inteira e fazem pedidos HTTP, trocando só modelo, banco e cache, inclusive dois pedidos simultâneos que terminam fora de ordem.
+
+## Etapa 4, segunda parte: login e papéis
+
+**Senhas com Argon2id.** O banco guarda só o resultado de uma conta lenta de propósito, com um valor aleatório por senha. Quem roubar a tabela precisa testar senha por senha, pagando o custo de cada tentativa. É a primeira recomendação da OWASP, a referência de segurança para aplicações.
+
+**Usuários fora do alcance da IA.** A tabela de usuários só é lida por um terceiro usuário de banco, que a aplicação usa para login. O usuário que roda a consulta do modelo não tem acesso, e a análise da consulta também recusa a tabela.
+
+**Credencial assinada (JWT) de 15 minutos.** Leva o usuário, o papel e a carteira, com uma assinatura que a API confere sem consultar o banco. O conteúdo é legível por qualquer um, mas não pode ser alterado. Só o algoritmo que usamos é aceito. Há testes para assinatura errada, vencida, sem assinatura e conteúdo trocado. **Se for roubada, vale até vencer**: não há como cancelar. Cancelar exigiria consultar uma lista a cada pedido ou ter renovação com revogação.
+
+**Quem é e o que pode são coisas separadas.** Uma verificação diz quem está pedindo (401 se não souber); outra diz se pode (403 se não puder). Só o administrador cria usuários.
+
+**Login não revela quem tem conta.** E-mail desconhecido e senha errada dão a mesma resposta e gastam o mesmo tempo.
+
+**Limites.** 5 tentativas de login por minuto por endereço e 10 perguntas por minuto por usuário; pergunta de até 500 caracteres. A contagem fica na memória: com várias cópias da aplicação, cada uma contaria a sua.
+
+**Erros sem detalhe.** Quem pergunta recebe uma frase genérica; o detalhe fica no registro do servidor.
+
+**Contas de exemplo com senha pública.** Existem só no banco local, para quem clonar conseguir testar. O segredo que assina as credenciais também tem um valor público no `docker compose`, pelo mesmo motivo. Os dois precisam ser trocados fora da máquina local.
 

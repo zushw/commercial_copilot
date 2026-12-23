@@ -17,6 +17,8 @@ It started as a technical assessment and is being evolved from there, following 
 
 ## Who can see what
 
+Users sign in with email and password (stored as Argon2id hashes) and receive a JWT valid for 15 minutes. A manager asks about their own portfolio; an administrator sees every portfolio and is the only one who creates users. Questions and sign-in attempts are rate limited, and error messages carry no internal detail.
+
 The model writes SQL, and a prompt can be manipulated, so **the permission does not depend on the model**. Assume it writes the worst possible query:
 
 | Barrier | What it stops |
@@ -29,7 +31,7 @@ The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.t
 
 ## Architecture decisions
 
-**Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`) and the adapters implement it. NestJS only wires them together: no core class carries a framework decorator. Most tests run without a database, Redis or API key.
+**Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`, `UserRepository`, `PasswordHasher`, `TokenService`) and the adapters implement it. NestJS only wires them together: no core class carries a framework decorator. Most tests run without a database, Redis or API key.
 
 **One operation per model provider.** A provider only receives messages and returns text (`LlmPort`). The prompts live in a single place (`CopilotAssistant`), so adding a provider does not copy them and switching is a matter of configuration.
 
@@ -43,7 +45,7 @@ The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.t
 
 Inherited from the original assessment, to keep the project easy to run:
 
-- Login is simulated by fixed tokens, instead of an identity provider or JWT.
+- Accounts are kept by the application itself, instead of an identity provider.
 - The default provider was chosen for its free tier. The Claude adapter is tested with simulated replies only, never against the paid API.
 
 ## Project structure
@@ -55,13 +57,14 @@ copilot_api/src/
 │   └── application/
 │       ├── use-cases/           ProcessCopilotQueryUseCase
 │       ├── services/            CopilotAssistant: the prompts
-│       ├── ports/out/           interfaces for model, database and cache
+│       ├── ports/out/           interfaces for model, database, cache and sign-in
 │       └── dtos/                execution plan
 ├── adapters/
-│   ├── in/http/                 controllers and authentication guard
+│   ├── in/http/                 controllers and guards
 │   └── out/
 │       ├── ai/                  Groq, Claude and fake
 │       ├── persistence/         PostgreSQL and the check of generated SQL
+│       ├── auth/                password hashing and tokens
 │       └── cache/               Redis with in-memory fallback
 └── main/                        NestJS module and entry point
 
@@ -77,8 +80,8 @@ This is not safe to expose to real users or real data.
 
 | Limitation | Addressed in |
 |---|---|
-| Authentication compares the request with two hardcoded demo tokens, so the permission is only as good as that | Stage 4 |
-| Internal error messages are sent to whoever asked, including when the model refuses a request | Stage 4 |
+| A token cannot be revoked: it stays valid until it expires, up to 15 minutes | Not scheduled |
+| Request limits are counted in memory, per instance | Not scheduled |
 | Advice questions are answered from the model's general knowledge, so it may suggest offers that no company policy allows | Stages 5 and 6 |
 | The model only sees the first characters of a large query result | Stage 6 |
 
