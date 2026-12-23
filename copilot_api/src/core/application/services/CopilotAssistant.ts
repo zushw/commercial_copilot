@@ -22,7 +22,8 @@ Decide four things:
 - "needsDocuments": true if the answer needs a rule, a procedure, product information, or what was said or
   happened in a visit to a customer.
 - "needsInsights": true ONLY if needsData is true and an analysis of the result would help.
-- "beyondPortfolio": true if it asks about another manager or seller, all of them, or the whole company,
+- "beyondPortfolio": true if it asks about another manager or seller (named by name or by number, as in
+  "gerente 3" or "as vendas do João"), all of them, or the whole company,
   and not only the person's own customers. "My customers" is false. A company policy or product is also false.
 A question may need both sources.
 
