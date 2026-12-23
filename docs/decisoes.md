@@ -162,3 +162,7 @@ O limite gratuito do Groq para este modelo é de 100 pedidos por dia, confirmado
 
 **Modelos de reserva.** O programa tenta o `gpt-oss-120b`, depois o `qwen3.8-27b` e depois o `gpt-oss-20b`, cada um com sua cota diária. Só troca quando o modelo está indisponível (limite, erro do servidor ou falta de conexão), nunca pelo que respondeu. A resposta registra quais modelos a escreveram. Para medir, define-se um só em `GROQ_MODEL`. Os dois de reserva foram pouco testados: só na classificação da pergunta.
 
+**Reordenador: medido e descartado.** Um segundo modelo (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, 119 MB) reordenava os 20 primeiros trechos, para mandar só 5. Nas 35 perguntas: certo entre os 5 em 32 (sem ele, 31; mandando 10, 33) e em primeiro em 20 (sem ele, 23). Custou mais 0,46 s por pergunta na mediana (0,95 s no pior caso em 20) e cerca de 250 MB de memória. Mandar 10 trechos é melhor e não custa tempo na busca. Os tempos foram medidos num computador com outros trabalhos rodando.
+
+**Teste com o sistema rodando.** Com a cota do modelo principal esgotada, o programa passou para o `qwen` e, quando este atingiu o limite por minuto, para o `gpt-oss-20b`. A marca de alcance apareceu onde devia e não apareceu onde não devia, em 6 perguntas. As consultas ao banco escritas pelos dois modelos de reserva funcionaram (3 de cada).
+
