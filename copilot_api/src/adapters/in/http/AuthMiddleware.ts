@@ -1,11 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
+import { Role } from '../../../core/domain/entities/Viewer';
 
 declare global {
   namespace Express {
     interface Request {
       user?: {
         managerId: string;
-        role: string;
+        role: Role;
       };
     }
   }

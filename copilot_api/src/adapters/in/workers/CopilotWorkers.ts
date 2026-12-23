@@ -12,14 +12,14 @@ export class CopilotWorkers {
     public startListening(): void {
         console.log("Workers are starting to listen to queues...");
 
-        this.broker.subscribe('WORKER:SQL_GEN', async ({ question, managerId }, progress) => {
+        this.broker.subscribe('WORKER:SQL_GEN', async ({ question, managerId, role }, progress) => {
             console.log(`[Worker:SQL_GEN] Processing data extraction for: "${question}"`);
             progress({ step: 'sql', status: 'Starting data interpretation...' });
             const schema = await this.dbPort.getSchemaDefinition();
             progress({ step: 'sql', status: 'Generating SQL query...' });
-            const sqlQuery = await this.assistant.generateSql(question, schema, managerId);
+            const sqlQuery = await this.assistant.generateSql(question, schema, { managerId, role });
             progress({ step: 'sql', status: 'Accessing database...' });
-            const data = await this.dbPort.executeReadQuery(sqlQuery);
+            const data = await this.dbPort.executeReadQuery(sqlQuery, { managerId, role });
             return { sqlQuery, data };
         });
 
@@ -30,10 +30,10 @@ export class CopilotWorkers {
             return insight;
         });
 
-        this.broker.subscribe('WORKER:ANSWER_COMPOSITION', async ({ question, data, insights }, progress) => {
+        this.broker.subscribe('WORKER:ANSWER_COMPOSITION', async ({ question, data, insights, managerId, role }, progress) => {
             console.log(`[Worker:ANSWER_COMPOSITION] Crafting final human response...`);
             progress({ step: 'answer', status: 'Synthesizing the final answer...' });
-            const answer = await this.assistant.generateFinalAnswer(question, data, insights);
+            const answer = await this.assistant.generateFinalAnswer(question, data, insights, { managerId, role });
             return answer;
         });
     }

@@ -15,6 +15,18 @@ It started as a technical assessment and is being evolved from there, following 
 - Jest tests, including the database adapter against a real PostgreSQL; type check, tests and image build on GitHub Actions.
 - One command to run everything with Docker Compose.
 
+## Who can see what
+
+The model writes SQL, and a prompt can be manipulated, so **the permission does not depend on the model**. Assume it writes the worst possible query:
+
+| Barrier | What it stops |
+|---|---|
+| Row level security in PostgreSQL: the API states who is asking in each transaction | Reading another manager's rows, with or without a filter in the query |
+| The query is read with PostgreSQL's parser: one `SELECT`, application tables and listed functions only | Writes, system tables, hidden SQL, slow functions, pretending to be someone else |
+| A role that can only read, cannot call `set_config`, and has a 5 second limit | The same attempts, if the check above had a flaw |
+
+The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.ts](copilot_api/src/adapters/out/persistence/PostgresDatabaseAdapter.spec.ts) and [assertSafeQuery.spec.ts](copilot_api/src/adapters/out/persistence/assertSafeQuery.spec.ts). This does **not** prevent prompt injection: it limits what an injected prompt can reach. What is still open is mapped in the [plan](PLANO.md).
+
 ## Architecture decisions
 
 **Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`, `MessageBrokerPort`) and the adapters implement it. Most tests run without a database, Redis or API key.
@@ -56,12 +68,12 @@ copilot_api/src/
 │   │   └── workers/             SQL, insight and answer workers
 │   └── out/
 │       ├── ai/                  Groq, Claude and fake
-│       ├── persistence/         PostgreSQL
+│       ├── persistence/         PostgreSQL and the check of generated SQL
 │       ├── cache/               Redis with in-memory fallback
 │       └── messaging/           in-memory broker
 └── main/                        server.ts, wires everything together
 
-copilot_api/db/init/             schema and sample data
+copilot_api/db/init/             schema, sample data and permission rules
 copilot_api/scripts/             sample data generator
 ```
 
@@ -73,9 +85,8 @@ This is not safe to expose to real users or real data.
 
 | Limitation | Addressed in |
 |---|---|
-| "Each manager sees only their own data" is only an instruction in the prompt; the code does not enforce it | Stage 3 |
-| The only check on the generated SQL is that it starts with `SELECT` | Stage 3 |
-| Authentication compares the request with two hardcoded demo tokens | Stage 4 |
+| Authentication compares the request with two hardcoded demo tokens, so the permission is only as good as that | Stage 4 |
+| Internal error messages are sent to whoever asked, including when the model refuses a request | Stage 4 |
 | Advice questions are answered from the model's general knowledge, so it may suggest offers that no company policy allows | Stages 5 and 6 |
 | The model only sees the first characters of a large query result | Stage 6 |
 

@@ -2,6 +2,7 @@ import { ProcessCopilotQueryUseCase } from "./ProcessCopilotQueryUseCase";
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { CachePort } from "../ports/out/CachePort";
 import { DatabasePort } from "../ports/out/DatabasePort";
+import { Viewer } from "../../domain/entities/Viewer";
 import { LlmPort, LlmRequest } from "../ports/out/LlmPort";
 import { CopilotAssistant } from "../services/CopilotAssistant";
 import { InMemoryMessageBroker } from "../../../adapters/out/messaging/InMemoryMessageBroker";
@@ -13,6 +14,7 @@ describe("Copilot flow", () => {
   let replies: Record<string, string>;
   let llm: jest.Mocked<LlmPort>;
   let useCase: ProcessCopilotQueryUseCase;
+  let database: jest.Mocked<DatabasePort>;
 
   const callsFor = (task: string) => llm.complete.mock.calls.map(([r]) => r).filter(r => r.task === task);
 
@@ -31,9 +33,9 @@ describe("Copilot flow", () => {
       answer: "Answer",
     };
     llm = { complete: jest.fn(async (request: LlmRequest) => replies[request.task]!) };
-    const database: jest.Mocked<DatabasePort> = {
+    database = {
       getSchemaDefinition: jest.fn(async () => "schema"),
-      executeReadQuery: jest.fn(async (sql: string) => [{ sql }]),
+      executeReadQuery: jest.fn(async (sql: string, _viewer: Viewer) => [{ sql }]),
     };
     const store = new Map<string, string>();
     const cache: CachePort = {
@@ -84,6 +86,27 @@ describe("Copilot flow", () => {
     llm.complete.mockImplementation(async request => replies[request.task]!);
 
     await expect(useCase.execute(query)).resolves.toMatchObject({ answer: "Answer" });
+  });
+
+  it("runs the query as whoever asked, not as whoever the model wrote", async () => {
+    replies.sql = "SELECT * FROM customers WHERE manager_id = 1";
+
+    await useCase.execute(new UserQuery("Show me every customer", "3"));
+    await useCase.execute(new UserQuery("Show me every customer", "ADMIN", "ADMIN"));
+
+    expect(database.executeReadQuery.mock.calls.map(([, viewer]) => viewer)).toEqual([
+      { managerId: "3", role: "PORTFOLIO_MANAGER" },
+      { managerId: "ADMIN", role: "ADMIN" },
+    ]);
+  });
+
+  it("tells the model the data is only the manager's own portfolio", async () => {
+    await useCase.execute(new UserQuery("How many orders did the company get?", "3"));
+    await useCase.execute(new UserQuery("How many orders did the company get?", "ADMIN", "ADMIN"));
+
+    const [manager, admin] = callsFor("answer");
+    expect(manager!.system).toContain("only covers the portfolio");
+    expect(admin!.system).not.toContain("only covers the portfolio");
   });
 
   it("ignores a plan that names a worker that does not exist", async () => {
