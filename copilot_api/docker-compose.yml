@@ -1,23 +1,38 @@
+# Local environment only: the database passwords below are not secrets.
 services:
   api:
     build: .
     ports:
-      - "${PORT}:${PORT}"
+      - "127.0.0.1:${PORT:-3000}:3000"
     environment:
-      - PORT=${PORT}
-      - REDIS_URL=${REDIS_URL}
-      - DB_HOST=${DB_HOST}
-      - DB_PORT=${DB_PORT}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_NAME=${DB_NAME}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GROQ_API_KEY=${GROQ_API_KEY}
+      - PORT=3000
+      - DATABASE_URL=postgresql://copilot_reader:copilot_reader@postgres:5432/copilot
+      - REDIS_URL=redis://redis:6379
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
     depends_on:
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      - POSTGRES_DB=copilot
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      # Runs only when the database is created. To load changes: docker compose down -v
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d copilot"]
+      interval: 2s
+      retries: 30
 
   redis:
     image: redis:alpine
-    ports:
-      - "6379:6379"
-    restart: always

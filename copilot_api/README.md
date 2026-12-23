@@ -14,18 +14,26 @@ Architecture decisions and project structure are in the [main README](../README.
 
 ## Setup
 
-You need Node 24 or Docker, a Groq API key and a MySQL database with the tables `customers`, `employees`, `orders` and `products`. The expected columns are listed in [MysqlDatabaseAdapter.ts](src/adapters/out/persistence/MysqlDatabaseAdapter.ts).
-
-The model set in [GroqAdapter.ts](src/adapters/out/ai/GroqAdapter.ts) has been retired for free and developer accounts, so you have to replace it with a current one.
+You need Docker and a free [Groq API key](https://console.groq.com/keys).
 
 ```bash
 git clone https://github.com/zushw/commercial_copilot
 cd commercial_copilot/copilot_api
-cp .env.example .env   # fill in the database and API key
+cp .env.example .env   # set GROQ_API_KEY
 docker compose up --build
 ```
 
-Without Docker: `npm ci` and `npx tsx src/main/server.ts`. If Redis is not reachable, answers are cached in memory.
+To try it without any key, set `LLM_PROVIDER=fake`: the whole flow runs against the database, with fixed replies instead of a model.
+
+| `LLM_PROVIDER` | Needs | Default model |
+|---|---|---|
+| `groq` | `GROQ_API_KEY`, free plan with daily limits | `openai/gpt-oss-120b` (`GROQ_MODEL`) |
+| `claude` | `ANTHROPIC_API_KEY`, paid | `claude-haiku-5-5` (`ANTHROPIC_MODEL`) |
+| `fake` | nothing | |
+
+The database is created on the first start from [db/init](db/init). To recreate it: `docker compose down -v`.
+
+Without Docker for the API: `docker compose up -d postgres redis`, then `npm ci` and `npm run dev`.
 
 ## Usage
 
@@ -35,17 +43,24 @@ Without Docker: `npm ci` and `npx tsx src/main/server.ts`. If Redis is not reach
 curl -N -X POST http://localhost:3000/api/v1/copilot/ask \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer token-gerente-silva" \
-  -d '{"question": "Which are my 5 clients with the highest order volume?"}'
+  -d '{"question": "Which are my 5 best customers by order value in 2026?"}'
 ```
 
 `GET /health` returns the service status.
 
 ## Tests
 
-No database, Redis or API key needed.
+No database, Redis or API key needed:
 
 ```bash
 npm ci
 npm run typecheck
 npm test
+```
+
+The database tests are skipped unless `TEST_DATABASE_URL` points to a database with `db/init` loaded:
+
+```bash
+docker compose up -d postgres
+TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5433/copilot npm test
 ```

@@ -1,14 +1,14 @@
 import { UserQuery } from "../../domain/entities/UserQuery";
 import { CopilotResponse } from "../../domain/entities/CopilotResponse";
 import { MessageBrokerPort } from "../ports/out/MessageBrokerPort";
-import { LlmPort } from "../ports/out/LlmPort";
+import { AssistantPort } from "../ports/out/AssistantPort";
 import { TaskNode } from "../dtos/ExecutionPlanDto";
 import { CachePort } from "../ports/out/CachePort";
 
 export class ProcessCopilotQueryUseCase {
     constructor(
         private readonly broker: MessageBrokerPort,
-        private readonly llmPort: LlmPort,
+        private readonly assistant: AssistantPort,
         private readonly cachePort: CachePort
     ) {}
 
@@ -37,7 +37,7 @@ export class ProcessCopilotQueryUseCase {
             }
 
             report({ status: 'Analyzing the question intent...' });
-            const plan = await this.llmPort.generateExecutionPlan(query.question);
+            const plan = await this.assistant.generateExecutionPlan(query.question);
             console.log(`[Use Case] Execution Plan:`, JSON.stringify(plan, null, 2));
 
             const taskPromises: Record<string, Promise<TaskNode[]>> = {};

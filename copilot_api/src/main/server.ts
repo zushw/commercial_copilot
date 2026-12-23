@@ -1,30 +1,32 @@
 import 'dotenv/config';
 import express from 'express';
-import { MysqlDatabaseAdapter } from '../adapters/out/persistence/MysqlDatabaseAdapter';
-import { GeminiAdapter } from '../adapters/out/ai/GeminiAdapter';
+import { PostgresDatabaseAdapter } from '../adapters/out/persistence/PostgresDatabaseAdapter';
+import { createLlm } from '../adapters/out/ai/createLlm';
+import { CopilotAssistant } from '../core/application/services/CopilotAssistant';
 import { ProcessCopilotQueryUseCase } from '../core/application/use-cases/ProcessCopilotQueryUseCase';
 import { CopilotController } from '../adapters/in/http/CopilotController';
 import { InMemoryMessageBroker } from '../adapters/out/messaging/InMemoryMessageBroker';
 import { CopilotWorkers } from '../adapters/in/workers/CopilotWorkers';
 import { AuthMiddleware } from '../adapters/in/http/AuthMiddleware';
-import { GroqAdapter } from '../adapters/out/ai/GroqAdapter';
 import { RedisAdapter } from '../adapters/out/cache/RedisAdapter';
 
 async function bootstrap() {
   console.log('Starting Commercial Copilot API...');
 
-  const dbAdapter = new MysqlDatabaseAdapter();
-  // const aiAdapter = new GeminiAdapter();
-  const aiAdapter = new GroqAdapter();
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL is required.');
+
+  const dbAdapter = new PostgresDatabaseAdapter(databaseUrl);
+  const assistant = new CopilotAssistant(createLlm(process.env));
   const broker = new InMemoryMessageBroker();
 
   const redisAdapter = new RedisAdapter();
   await redisAdapter.connect();
 
-  const workers = new CopilotWorkers(broker, dbAdapter, aiAdapter);
+  const workers = new CopilotWorkers(broker, dbAdapter, assistant);
   workers.startListening();
 
-  const useCase = new ProcessCopilotQueryUseCase(broker, aiAdapter, redisAdapter);
+  const useCase = new ProcessCopilotQueryUseCase(broker, assistant, redisAdapter);
 
   const copilotController = new CopilotController(useCase);
 
