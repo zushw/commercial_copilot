@@ -62,5 +62,5 @@ The database tests are skipped unless `TEST_DATABASE_URL` points to a database w
 
 ```bash
 docker compose up -d postgres
-TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5433/copilot npm test
+TEST_DATABASE_URL=postgresql://copilot_reader:copilot_reader@localhost:5434/copilot npm test
 ```
