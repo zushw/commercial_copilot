@@ -1,7 +1,6 @@
 import EventEmitter from "node:events";
 import { randomUUID } from "node:crypto";
 import { MessageBrokerPort } from "../../../core/application/ports/out/MessageBrokerPort";
-import { response } from "express";
 
 export class InMemoryMessageBroker implements MessageBrokerPort {
     private bus = new EventEmitter();
@@ -37,7 +36,7 @@ export class InMemoryMessageBroker implements MessageBrokerPort {
 
     request(topic: string, payload: any, onProgress?: (data: any) => void): Promise<any> {
         return new Promise((resolve, reject) => {
-            const replyTo = `reply_${randomUUID}`;
+            const replyTo = `reply_${randomUUID()}`;
             const progressTopic = `progress_${randomUUID()}`;
 
             if (onProgress) {
@@ -47,7 +46,7 @@ export class InMemoryMessageBroker implements MessageBrokerPort {
             this.bus.once(replyTo, (response) => {
                 this.bus.removeAllListeners(progressTopic);
                 if (response.success) resolve(response.result);
-                else reject(new Error(response.result));
+                else reject(new Error(response.error));
             });
 
             this.bus.emit(topic, { payload, replyTo, progressTopic });

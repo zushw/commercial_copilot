@@ -1,10 +1,12 @@
 {
   "name": "commercial_copilot",
   "version": "1.0.0",
-  "description": "This project is a technical solution for a **Commercial Copilot** designed for portfolio managers in a financial institution. The system aims to provide real-time insights, performance analysis, and decision-making support for merchant data.",
+  "description": "Copilot that answers portfolio managers questions about customers and orders, using an LLM",
   "main": "index.js",
   "scripts": {
-    "test": "jest"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --maxWorkers=2"
   },
   "keywords": [],
   "author": "",
