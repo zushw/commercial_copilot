@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { E5Embedder, EMBEDDING_MODEL } from '../adapters/out/ai/E5Embedder';
 import { PostgresKnowledgeRepository } from '../adapters/out/persistence/PostgresKnowledgeRepository';
 import { measure, Metrics } from '../core/application/services/retrievalMetrics';
-import { ASKERS, CHOSEN, CHUNKINGS, index, managerOfCustomer, METHODS, questions, run } from './retrieval';
+import { ASKERS, CHUNKINGS, index, managerOfCustomer, METHODS, questions, run } from './retrieval';
+import { CHOSEN } from '../core/application/services/DocumentSearch';
 
 // Indexes the documents both ways, compares the searches and writes docs/medicao-busca.md.
 const local = (role: string) => `postgresql://${role}:${role}@localhost:5434/copilot`;

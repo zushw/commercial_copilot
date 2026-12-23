@@ -2,7 +2,8 @@
 import { E5Embedder } from "../adapters/out/ai/E5Embedder";
 import { PostgresKnowledgeRepository } from "../adapters/out/persistence/PostgresKnowledgeRepository";
 import { measure } from "../core/application/services/retrievalMetrics";
-import { ASKERS, CHOSEN, index, managerOfCustomer, questions, Result, run } from "./retrieval";
+import { ASKERS, index, managerOfCustomer, questions, Result, run } from "./retrieval";
+import { CHOSEN } from "../core/application/services/DocumentSearch";
 
 // Measured on 2026-12-23: 0.89 and 0.74 over the 35 questions with an answer.
 const FLOOR = { hitAt5: 0.85, mrr: 0.7 };

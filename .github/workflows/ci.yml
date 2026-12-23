@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # The search model runs on CPU: skip the download of the GPU files.
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
     defaults:
       run:
         working-directory: copilot_api

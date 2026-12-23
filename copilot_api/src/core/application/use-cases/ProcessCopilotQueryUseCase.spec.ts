@@ -16,7 +16,7 @@ describe("ProcessCopilotQueryUseCase", () => {
   beforeEach(() => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
     assistant = {
-      generateExecutionPlan: jest.fn().mockResolvedValue({ needsData: true, needsInsights: true }),
+      generateExecutionPlan: jest.fn().mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: true }),
       generateSql: jest.fn().mockResolvedValue("SELECT 1"),
       generateInsights: jest.fn().mockResolvedValue(["insight"]),
       generateFinalAnswer: jest.fn().mockResolvedValue("answer"),
@@ -26,7 +26,7 @@ describe("ProcessCopilotQueryUseCase", () => {
       executeReadQuery: jest.fn().mockResolvedValue([{ id: 1 }]),
     };
     cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn() };
-    useCase = new ProcessCopilotQueryUseCase(assistant, database, cache);
+    useCase = new ProcessCopilotQueryUseCase(assistant, database, { search: async () => [] }, cache);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -35,12 +35,12 @@ describe("ProcessCopilotQueryUseCase", () => {
     const response = await ask();
 
     expect(database.executeReadQuery).toHaveBeenCalledWith("SELECT 1", { managerId: "3", role: "PORTFOLIO_MANAGER" });
-    expect(assistant.generateFinalAnswer).toHaveBeenCalledWith(expect.any(String), [{ id: 1 }], ["insight"], expect.anything());
+    expect(assistant.generateFinalAnswer).toHaveBeenCalledWith(expect.any(String), [{ id: 1 }], ["insight"], [], expect.anything());
     expect(response).toMatchObject({ answer: "answer", insights: ["insight"], generatedSql: "SELECT 1" });
   });
 
   it("does not analyze when the plan only needs data", async () => {
-    assistant.generateExecutionPlan.mockResolvedValue({ needsData: true, needsInsights: false });
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: true, needsDocuments: false, needsInsights: false });
 
     await ask();
 
@@ -48,7 +48,7 @@ describe("ProcessCopilotQueryUseCase", () => {
   });
 
   it("does not touch the database for a general question", async () => {
-    assistant.generateExecutionPlan.mockResolvedValue({ needsData: false, needsInsights: false });
+    assistant.generateExecutionPlan.mockResolvedValue({ needsData: false, needsDocuments: true, needsInsights: false });
 
     const response = await ask();
 

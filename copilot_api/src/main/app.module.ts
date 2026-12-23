@@ -11,6 +11,9 @@ import { LoginUseCase } from '../core/application/use-cases/LoginUseCase';
 import { CopilotController } from '../adapters/in/http/CopilotController';
 import { HealthController } from '../adapters/in/http/HealthController';
 import { createLlm } from '../adapters/out/ai/createLlm';
+import { E5Embedder } from '../adapters/out/ai/E5Embedder';
+import { PostgresKnowledgeRepository } from '../adapters/out/persistence/PostgresKnowledgeRepository';
+import { DocumentSearch } from '../core/application/services/DocumentSearch';
 import { RedisAdapter } from '../adapters/out/cache/RedisAdapter';
 import { PostgresDatabaseAdapter } from '../adapters/out/persistence/PostgresDatabaseAdapter';
 import { AssistantPort } from '../core/application/ports/out/AssistantPort';
@@ -25,6 +28,7 @@ export const ASSISTANT = Symbol('AssistantPort');
 export const CACHE = Symbol('CachePort');
 export const USERS = Symbol('UserRepository');
 export const HASHER = Symbol('PasswordHasher');
+export const DOCUMENTS = Symbol('DocumentSearch');
 
 const required = (name: string) => {
     const value = process.env[name];
@@ -40,6 +44,10 @@ const required = (name: string) => {
     providers: [
         { provide: DATABASE, useFactory: () => new PostgresDatabaseAdapter(required('DATABASE_URL')) },
         { provide: ASSISTANT, useFactory: () => new CopilotAssistant(createLlm(process.env)) },
+        {
+            provide: DOCUMENTS,
+            useFactory: () => new DocumentSearch(new E5Embedder(), new PostgresKnowledgeRepository(required('DATABASE_URL'))),
+        },
         {
             provide: CACHE,
             useFactory: async () => {
@@ -64,9 +72,9 @@ const required = (name: string) => {
         },
         {
             provide: ProcessCopilotQueryUseCase,
-            useFactory: (assistant: AssistantPort, database: DatabasePort, cache: CachePort) =>
-                new ProcessCopilotQueryUseCase(assistant, database, cache),
-            inject: [ASSISTANT, DATABASE, CACHE],
+            useFactory: (assistant: AssistantPort, database: DatabasePort, documents: DocumentSearch, cache: CachePort) =>
+                new ProcessCopilotQueryUseCase(assistant, database, documents, cache),
+            inject: [ASSISTANT, DATABASE, DOCUMENTS, CACHE],
         },
     ],
 })

@@ -1,7 +1,19 @@
 # Local environment only: the database passwords below are not secrets.
 services:
+  # Prepares the documents for search and exits. Only it may write them.
+  indexer:
+    build: .
+    image: commercial-copilot-api
+    command: ["node", "dist/main/index-documents.js"]
+    environment:
+      - INDEXER_DATABASE_URL=postgresql://copilot_indexer:copilot_indexer@postgres:5432/copilot
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: .
+    image: commercial-copilot-api
     ports:
       - "127.0.0.1:${PORT:-3000}:3000"
     environment:
@@ -21,6 +33,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      indexer:
+        condition: service_completed_successfully
 
   postgres:
     image: pgvector/pgvector:pg17

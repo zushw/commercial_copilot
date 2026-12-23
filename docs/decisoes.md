@@ -136,3 +136,17 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 **Um detalhe a observar.** Os trechos de tamanho fixo têm em média o dobro de texto dos trechos por seção (321 contra 157 caracteres). Cinco deles levam mais texto ao modelo, o que favorece esse corte na conta "entre os 5".
 
+## Etapa 6, primeira parte: responder com fonte
+
+**Duas fontes.** O modelo decide se a pergunta precisa do banco, dos documentos ou dos dois. Quando são os dois, são consultados ao mesmo tempo, porque um não depende do outro. O ganho de tempo ainda não foi medido.
+
+**Só com base no que recebeu.** O modelo é instruído a responder apenas com os dados e os trechos e, se não bastarem, dizer que não sabe. Antes ele dava conselho geral com o que sabia; isso deixou de acontecer. A instrução não é garantia: a medição vem na segunda parte.
+
+**Sem corte de nota, por enquanto.** Não há um valor recomendado que sirva para qualquer caso: a documentação do modelo diz que as notas ficam entre 0,7 e 1 e que o que importa é a ordem. Cada fonte já vem com a nota. Depois de analisar muitos casos, escolhemos um mínimo abaixo do qual o modelo nem é chamado. Isso poupa a chamada da resposta; a chamada que decide as fontes continua.
+
+**Citação conferida pelo programa.** O modelo cita por número, e o programa traduz para documento e seção. Um número que não foi entregue é apagado. Isso impede fonte inventada, mas não impede que o modelo cite um trecho que não sustenta a frase.
+
+**Indexação separada.** Um serviço próprio prepara os documentos e termina antes de a API subir. Só ele pode gravar na tabela de trechos; a API continua só lendo.
+
+**Imagem maior.** A biblioteca do modelo não roda em Alpine, então a imagem passou para Debian e ficou com cerca de 1,6 GB, a maior parte em bibliotecas. Reduzir isso é uma tarefa em aberto.
+

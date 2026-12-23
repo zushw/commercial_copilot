@@ -94,3 +94,13 @@ It downloads the embedding model on the first run (about 120 MB, into `.models/`
 
 A database created before this step needs `docker compose down -v`.
 
+## Documents
+
+`docker compose up` indexes [knowledge](knowledge) before starting the API. Running the API outside Docker needs the index first:
+
+```bash
+INDEXER_DATABASE_URL=postgresql://copilot_indexer:copilot_indexer@localhost:5434/copilot npm run index
+```
+
+After editing a document, run it again (or `docker compose up -d --build`). Cached answers last one hour.
+

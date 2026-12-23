@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { Chunk, Chunking, KnowledgeRepository, SearchMethod } from '../../../core/application/ports/out/KnowledgePorts';
+import { Chunk, Chunking, KnowledgeRepository, Passage, SearchMethod } from '../../../core/application/ports/out/KnowledgePorts';
 import { fuse } from '../../../core/application/services/retrievalMetrics';
 import { Viewer } from '../../../core/domain/entities/Viewer';
 import { asViewer } from './viewerTransaction';
@@ -8,13 +8,15 @@ const COLUMNS = 'id, title, customer_id AS "customerId", refs, content';
 // How many passages each list contributes to the combined one.
 const CANDIDATES = 20;
 
-const BY_MEANING = `SELECT ${COLUMNS} FROM chunks WHERE strategy = $1 ORDER BY embedding <=> $2::vector, id LIMIT $3`;
+// Every passage comes with its similarity to the question ($2), also those found by words.
+const select = (extra: string) => `SELECT ${COLUMNS}, 1 - (embedding <=> $2::vector) AS similarity FROM chunks${extra}`;
+const BY_MEANING = `${select('')} WHERE strategy = $1 ORDER BY embedding <=> $2::vector, id LIMIT $3`;
 // Any word of the question may match; passages with more of them rank higher.
-const BY_WORDS = `SELECT ${COLUMNS} FROM chunks,
-    (SELECT nullif(replace(plainto_tsquery('portuguese', $2)::text, '&', '|'), '')::tsquery AS q) AS words
+const BY_WORDS = `${select(`,
+    (SELECT nullif(replace(plainto_tsquery('portuguese', $4)::text, '&', '|'), '')::tsquery AS q) AS words`)}
     WHERE strategy = $1 AND tsv @@ q ORDER BY ts_rank_cd(tsv, q) DESC, id LIMIT $3`;
 
-type Row = Chunk & { id: number };
+type Row = Passage & { id: number };
 
 export class PostgresKnowledgeRepository implements KnowledgeRepository {
     private reader: Pool;
@@ -50,20 +52,21 @@ export class PostgresKnowledgeRepository implements KnowledgeRepository {
 
     search(viewer: Viewer, request: {
         chunking: Chunking; method: SearchMethod; question: string; embedding: number[]; limit: number;
-    }): Promise<Chunk[]> {
+    }): Promise<Passage[]> {
         const { chunking, method, question, embedding, limit } = request;
+        const vector = JSON.stringify(embedding);
 
         return asViewer(this.reader, viewer, async client => {
-            const list = async (sql: string, value: string, size: number): Promise<Row[]> =>
-                (await client.query(sql, [chunking, value, size])).rows;
-            const meaning = (size: number) => list(BY_MEANING, JSON.stringify(embedding), size);
-            const words = (size: number) => list(BY_WORDS, question, size);
+            const meaning = async (size: number): Promise<Row[]> =>
+                (await client.query(BY_MEANING, [chunking, vector, size])).rows;
+            const words = async (size: number): Promise<Row[]> =>
+                (await client.query(BY_WORDS, [chunking, vector, size, question])).rows;
 
             const rows = method === 'meaning' ? await meaning(limit)
                 : method === 'words' ? await words(limit)
                 : fuse([await meaning(CANDIDATES), await words(CANDIDATES)], row => row.id, limit);
 
-            return rows.map(({ id: _, ...chunk }) => chunk);
+            return rows.map(({ id: _, ...passage }) => passage);
         });
     }
 
