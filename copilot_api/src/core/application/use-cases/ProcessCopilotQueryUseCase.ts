@@ -56,7 +56,7 @@ export class ProcessCopilotQueryUseCase {
 
                 if (task.worker === 'ANSWER_COMPOSITION') {
                     payload.data = taskResults['SQL_GEN']?.data || []
-                    payload.insight = taskResults['INSIGHT'] || []
+                    payload.insights = taskResults['INSIGHT'] || []
                 }
 
                 const result = await this.broker.request(`WORKER:${task.worker}`, payload, report);
