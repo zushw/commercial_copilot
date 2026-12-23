@@ -10,13 +10,7 @@ Overview and known limitations are in the [main README](../README.md).
 4. Each task is sent to a worker through an in-memory broker. A task waits for the task it depends on, provided the plan lists that one first.
 5. The answer, the insights and the generated SQL are streamed back and cached.
 
-```
-src/
-├── core/          domain entities, use case and ports (interfaces)
-├── adapters/in/   HTTP controller, authentication, workers
-├── adapters/out/  Groq and Gemini, MySQL, Redis, message broker
-└── main/          composition root
-```
+Architecture decisions and project structure are in the [main README](../README.md).
 
 ## Setup
 

@@ -15,6 +15,52 @@ It started as a technical assessment and is being evolved from there, following 
 - Jest tests for the use case and the message broker, type check and tests on GitHub Actions.
 - Dockerfile and Docker Compose.
 
+## Architecture decisions
+
+**Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`, `MessageBrokerPort`) and the adapters implement it. Switching the LLM provider changes one line in the composition root and nothing in the use case, and the tests run without a database, Redis or API key.
+
+**Plan-and-execute.** Instead of a fixed sequence, the model decides which tasks a question needs. A general business question skips the database, which saves a query and avoids answering it from unrelated rows.
+
+**Tasks as a dependency graph.** Each task may depend on another. Tasks that do not depend on each other run concurrently.
+
+**Workers behind a message broker.** The use case sends each task through a queue-like interface, so the in-memory broker could be replaced by a real queue without touching the use case.
+
+**Streaming responses.** A question takes several model calls, so progress is sent over Server-Sent Events while the answer is being built.
+
+**Cache with fallback.** Answers are cached per manager and question for one hour. If Redis cannot be reached at startup, an in-memory map takes its place.
+
+## Simplifications
+
+Inherited from the original assessment, to keep the project easy to run:
+
+- The message broker is a Node `EventEmitter` in the same process, instead of RabbitMQ or SQS. It does not scale across servers.
+- Login is simulated by fixed tokens, instead of an identity provider or JWT.
+- The LLM providers were chosen for their free tiers.
+
+## Project structure
+
+```
+copilot_api/src/
+├── core/                        business logic, no external dependencies
+│   ├── domain/entities/         UserQuery, CopilotResponse
+│   └── application/
+│       ├── use-cases/           ProcessCopilotQueryUseCase
+│       ├── ports/out/           interfaces for LLM, database, cache and broker
+│       └── dtos/                execution plan
+├── adapters/
+│   ├── in/
+│   │   ├── http/                controller and authentication middleware
+│   │   └── workers/             SQL, insight and answer workers
+│   └── out/
+│       ├── ai/                  Groq and Gemini
+│       ├── persistence/         MySQL
+│       ├── cache/               Redis with in-memory fallback
+│       └── messaging/           in-memory broker
+└── main/                        server.ts, wires everything together
+```
+
+Test files sit next to the code they test.
+
 ## Known limitations
 
 This is not safe to expose to real users or real data.
