@@ -126,3 +126,13 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 **O que ainda não está ligado.** A API não usa a busca, e subir o projeto não prepara os documentos. Isso entra na etapa 6. Por enquanto o modelo é uma dependência só de desenvolvimento; quando a API precisar dele, a imagem Docker terá de mudar de base, porque a atual (Alpine) não roda essa biblioteca.
 
+## Etapa 5: tentativas de melhorar que não entraram
+
+**Palavra rara com mais peso.** Cada palavra da pergunta passou a valer conforme aparece em menos trechos. Sozinha, a busca por palavra melhorou (certo em primeiro em 12 de 22, contra 8, no corte por seção). Combinada com a busca por sentido, quase não mudou nada. Não entrou.
+
+**Modelo maior (`multilingual-e5-base`, 279 MB contra 118).** Com corte por tamanho fixo, no grupo de escolha: certo entre os 5 em 21 de 22 (antes 19) e em primeiro em 16 (antes 15). No grupo guardado: 11 de 13 entre os 5 (antes 12) e 8 em primeiro (igual). Somando as 35, uma pergunta a mais em cada medida. O ganho do grupo de escolha não se repetiu, então não vale o dobro de tamanho.
+
+**O que isso ensina.** Entre várias combinações, alguma parece melhor por acaso nas perguntas usadas para escolher. Por isso o grupo guardado. Ele já foi consultado duas vezes e perde força a cada consulta: a próxima comparação precisa de perguntas novas.
+
+**Um detalhe a observar.** Os trechos de tamanho fixo têm em média o dobro de texto dos trechos por seção (321 contra 157 caracteres). Cinco deles levam mais texto ao modelo, o que favorece esse corte na conta "entre os 5".
+
