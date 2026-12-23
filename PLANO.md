@@ -131,6 +131,18 @@ A regra de trabalho: partir do princípio de que o modelo pode ser enganado e ga
 | Pergunta enorme ou muitas perguntas esgotam o limite do modelo | Feito | Etapa 4: tamanho máximo da pergunta e limite de pedidos por usuário |
 | Ordem escondida faz a resposta trazer um endereço que envia dados para fora, quando houver tela | Ainda não há tela | Quando houver tela: não renderizar imagem nem link vindo do modelo |
 
+## Paralelismo: onde vale a pena
+
+Intenção do projeto: responder mais rápido fazendo ao mesmo tempo o que não depende um do outro. A fila em memória saiu na etapa 4 porque as três tarefas de então dependiam uma da outra. Paralelismo não precisa de fila: basta disparar as chamadas juntas e esperar todas.
+
+| Onde | O que roda junto | Etapa |
+|---|---|---|
+| Pergunta que precisa de dados e de documentos ("esse cliente comprou menos; o que a política permite oferecer?") | Consultar o banco e buscar nos documentos | 6 |
+| Conclusões e resposta, se a resposta deixar de usar as conclusões | Gerar as duas a partir dos dados. Muda o que a resposta diz, então só com a medição para comparar | 6, a avaliar |
+| Preparar vários documentos para a busca | Lotes em paralelo, com limite | 5 |
+
+Para mostrar: tempo de resposta antes e depois, medido. Cuidado: o plano gratuito do Groq limita pedidos por minuto.
+
 ## Fora do plano
 
 Hospedagem, tela, fila de mensagens real e rastreamento distribuído. Podem entrar depois, um de cada vez.
