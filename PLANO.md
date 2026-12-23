@@ -116,6 +116,21 @@ O resto do sistema conhece uma única operação: "mande estas mensagens e devol
 **O que prova:** MCP e desenho de ferramentas para agentes.
 **Você precisa explicar:** como o servidor sabe quem está pedindo e o que um agente não consegue fazer.
 
+## Injeção: o que a etapa 3 cobre e o que fica para depois
+
+A regra de trabalho: partir do princípio de que o modelo pode ser enganado e garantir a permissão fora dele.
+
+| Risco | Situação | Onde tratar |
+|---|---|---|
+| Pergunta com ordem escondida ("ignore as regras") faz o modelo escrever uma consulta indevida | Não dá para impedir; a consulta só alcança o que o gerente pode ver | Etapa 3 |
+| A consulta tenta gravar, trocar de gerente ou ler tabelas internas | Barrada pela análise da consulta e pelo banco | Etapa 3 |
+| O modelo é convencido a responder bobagem, sair do assunto ou inventar desconto | Aberto | Etapas 5 e 6: responder só com base em documento, recusar sem base e medir isso |
+| Um documento ou anotação traz uma ordem escondida | Ainda não existe (não há documentos) | Etapa 5: documento malicioso no conjunto de teste |
+| Alguém usa a senha fixa do código público e se passa pelo gerente | Aberto | Etapa 4: login real |
+| Mensagem de erro interna enviada a quem perguntou revela detalhes | Aberto | Etapa 4 |
+| Pergunta enorme ou muitas perguntas esgotam o limite do modelo | Aberto | Etapa 4: tamanho máximo da pergunta e limite de pedidos por usuário |
+| Ordem escondida faz a resposta trazer um endereço que envia dados para fora, quando houver tela | Ainda não há tela | Quando houver tela: não renderizar imagem nem link vindo do modelo |
+
 ## Fora do plano
 
 Hospedagem, tela, fila de mensagens real e rastreamento distribuído. Podem entrar depois, um de cada vez.
