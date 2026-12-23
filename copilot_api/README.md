@@ -6,9 +6,9 @@ Overview and known limitations are in the [main README](../README.md).
 
 1. The controller authenticates the request and opens a Server-Sent Events stream.
 2. The use case returns a cached answer for the same manager and question, if there is one (one hour).
-3. Otherwise the LLM returns an execution plan with up to three kinds of task: `SQL_GEN`, `INSIGHT` and `ANSWER_COMPOSITION`. General business questions skip the database.
-4. Each task is sent to a worker through an in-memory broker. A task waits for the task it depends on, provided the plan lists that one first.
-5. The answer, the insights and the generated SQL are streamed back and cached.
+3. Otherwise the model says what the question needs: data, analysis of the data, both or neither. General business questions skip the database.
+4. When data is needed, the model writes a query, which is checked and run; the analysis comes from its result.
+5. The model writes the answer. Progress, answer, insights and the generated SQL are streamed back and cached.
 
 Architecture decisions and project structure are in the [main README](../README.md).
 

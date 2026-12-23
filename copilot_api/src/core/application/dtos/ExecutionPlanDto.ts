@@ -1,9 +1,5 @@
-export type WorkerType = 'SQL_GEN' | 'INSIGHT' | 'ANSWER_COMPOSITION';
-
-export interface TaskNode {
-  worker: WorkerType;
-  depends_on: WorkerType | null;
-  task: string;
+/** What a question needs before it can be answered. */
+export interface ExecutionPlan {
+  needsData: boolean;
+  needsInsights: boolean;
 }
-
-export type ExecutionPlan = TaskNode[];

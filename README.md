@@ -8,8 +8,8 @@ It started as a technical assessment and is being evolved from there, following 
 
 ## What exists today
 
-- TypeScript and Express, organized as Ports & Adapters: the use case knows interfaces, not MySQL, Redis or the LLM provider.
-- Plan-and-execute flow: the model returns a list of tasks with dependencies, and an in-process message broker dispatches them to workers.
+- TypeScript and NestJS, organized as Ports & Adapters: the use case knows interfaces, not NestJS, PostgreSQL, Redis or the model provider.
+- Plan-and-execute flow: the model first says what a question needs (data, analysis or neither), and only those steps run.
 - Swappable model provider, chosen by an environment variable: Groq (default), Claude, or a fake one that needs no key.
 - PostgreSQL with fictional sample data (5 managers, 60 customers, 40 products, 1,000 orders), Redis for caching answers, with an in-memory fallback.
 - Jest tests, including the database adapter against a real PostgreSQL; type check, tests and image build on GitHub Actions.
@@ -29,15 +29,11 @@ The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.t
 
 ## Architecture decisions
 
-**Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`, `MessageBrokerPort`) and the adapters implement it. Most tests run without a database, Redis or API key.
+**Ports and adapters.** The core declares what it needs (`LlmPort`, `DatabasePort`, `CachePort`) and the adapters implement it. NestJS only wires them together: no core class carries a framework decorator. Most tests run without a database, Redis or API key.
 
 **One operation per model provider.** A provider only receives messages and returns text (`LlmPort`). The prompts live in a single place (`CopilotAssistant`), so adding a provider does not copy them and switching is a matter of configuration.
 
-**Plan-and-execute.** Instead of a fixed sequence, the model decides which tasks a question needs. A general business question skips the database, which saves a query and avoids answering it from unrelated rows.
-
-**Tasks as a dependency graph.** Each task may depend on another. Tasks that do not depend on each other run concurrently.
-
-**Workers behind a message broker.** The use case sends each task through a queue-like interface, so the in-memory broker could be replaced by a real queue without touching the use case.
+**Plan, then execute.** Instead of a fixed sequence, the model decides what a question needs. A general business question skips the database, which saves a query and avoids answering it from unrelated rows. The steps themselves are plain function calls, because each one depends on the previous.
 
 **Streaming responses.** A question takes several model calls, so progress is sent over Server-Sent Events while the answer is being built.
 
@@ -47,7 +43,6 @@ The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.t
 
 Inherited from the original assessment, to keep the project easy to run:
 
-- The message broker is a Node `EventEmitter` in the same process, instead of RabbitMQ or SQS. It does not scale across servers.
 - Login is simulated by fixed tokens, instead of an identity provider or JWT.
 - The default provider was chosen for its free tier. The Claude adapter is tested with simulated replies only, never against the paid API.
 
@@ -60,18 +55,15 @@ copilot_api/src/
 │   └── application/
 │       ├── use-cases/           ProcessCopilotQueryUseCase
 │       ├── services/            CopilotAssistant: the prompts
-│       ├── ports/out/           interfaces for model, database, cache and broker
+│       ├── ports/out/           interfaces for model, database and cache
 │       └── dtos/                execution plan
 ├── adapters/
-│   ├── in/
-│   │   ├── http/                controller and authentication middleware
-│   │   └── workers/             SQL, insight and answer workers
+│   ├── in/http/                 controllers and authentication guard
 │   └── out/
 │       ├── ai/                  Groq, Claude and fake
 │       ├── persistence/         PostgreSQL and the check of generated SQL
-│       ├── cache/               Redis with in-memory fallback
-│       └── messaging/           in-memory broker
-└── main/                        server.ts, wires everything together
+│       └── cache/               Redis with in-memory fallback
+└── main/                        NestJS module and entry point
 
 copilot_api/db/init/             schema, sample data and permission rules
 copilot_api/scripts/             sample data generator

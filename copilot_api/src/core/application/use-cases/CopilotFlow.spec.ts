@@ -5,10 +5,8 @@ import { DatabasePort } from "../ports/out/DatabasePort";
 import { Viewer } from "../../domain/entities/Viewer";
 import { LlmPort, LlmRequest } from "../ports/out/LlmPort";
 import { CopilotAssistant } from "../services/CopilotAssistant";
-import { InMemoryMessageBroker } from "../../../adapters/out/messaging/InMemoryMessageBroker";
-import { CopilotWorkers } from "../../../adapters/in/workers/CopilotWorkers";
 
-// Use case, broker, workers and prompts are the real ones; only the outside world is faked.
+// Use case and prompts are the real ones; only the outside world is faked.
 describe("Copilot flow", () => {
   const insights = ["Customer A buys less each month"];
   let replies: Record<string, string>;
@@ -23,11 +21,7 @@ describe("Copilot flow", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
 
     replies = {
-      plan: JSON.stringify([
-        { worker: "SQL_GEN", depends_on: null, task: "Fetch" },
-        { worker: "INSIGHT", depends_on: "SQL_GEN", task: "Analyze" },
-        { worker: "ANSWER_COMPOSITION", depends_on: "INSIGHT", task: "Answer" },
-      ]),
+      plan: JSON.stringify({ needsData: true, needsInsights: true }),
       sql: "```sql\nSELECT 1\n```",
       insights: insights.join("|"),
       answer: "Answer",
@@ -43,10 +37,7 @@ describe("Copilot flow", () => {
       set: async (key, value) => void store.set(key, value),
     };
 
-    const assistant = new CopilotAssistant(llm);
-    const broker = new InMemoryMessageBroker();
-    new CopilotWorkers(broker, database, assistant).startListening();
-    useCase = new ProcessCopilotQueryUseCase(broker, assistant, cache);
+    useCase = new ProcessCopilotQueryUseCase(new CopilotAssistant(llm), database, cache);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -109,9 +100,12 @@ describe("Copilot flow", () => {
     expect(admin!.system).not.toContain("only covers the portfolio");
   });
 
-  it("ignores a plan that names a worker that does not exist", async () => {
-    replies.plan = JSON.stringify([{ worker: "SEND_EMAIL", depends_on: null, task: "?" }]);
+  it("queries the database when the plan is not what was asked for", async () => {
+    replies.plan = JSON.stringify([{ worker: "SEND_EMAIL" }]);
 
-    await expect(useCase.execute(new UserQuery("Who buys less?", "3"))).resolves.toMatchObject({ answer: "Answer" });
+    await useCase.execute(new UserQuery("Who buys less?", "3"));
+
+    expect(database.executeReadQuery).toHaveBeenCalled();
+    expect(callsFor("insights")).toHaveLength(0);
   });
 });

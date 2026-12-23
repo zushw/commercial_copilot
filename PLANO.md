@@ -1,6 +1,6 @@
 # Plano de evolução do Commercial Copilot
 
-Situação: **aprovado em 23/12/2026.** Etapa 1 feita ([PR 1](https://github.com/zushw/commercial_copilot/pull/1)); etapa 2 feita ([PR 2](https://github.com/zushw/commercial_copilot/pull/2)); etapa 3 feita ([PR 3](https://github.com/zushw/commercial_copilot/pull/3)).
+Situação: **aprovado em 23/12/2026.** Etapa 1 feita ([PR 1](https://github.com/zushw/commercial_copilot/pull/1)); etapa 2 feita ([PR 2](https://github.com/zushw/commercial_copilot/pull/2)); etapa 3 feita ([PR 3](https://github.com/zushw/commercial_copilot/pull/3)); etapa 4 em andamento, em duas partes.
 
 ## O que o projeto passa a ser
 
