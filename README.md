@@ -11,7 +11,7 @@ It started as a technical assessment and is being evolved from there, following 
 - TypeScript and NestJS, organized as Ports & Adapters: the use case knows interfaces, not NestJS, PostgreSQL, Redis or the model provider.
 - Plan-and-execute flow: the model first says what a question needs (data, analysis or neither), and only those steps run.
 - Swappable model provider, chosen by an environment variable: Groq (default), Claude, or a fake one that needs no key.
-- PostgreSQL with fictional sample data (5 managers, 60 customers, 40 products, 1,000 orders), Redis for caching answers, with an in-memory fallback.
+- PostgreSQL with fictional sample data (5 managers, 60 customers, 22 products, 1,000 orders), Redis for caching answers, with an in-memory fallback.
 - Jest tests, including the database adapter against a real PostgreSQL; type check, tests and image build on GitHub Actions.
 - One command to run everything with Docker Compose.
 

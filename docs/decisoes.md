@@ -100,3 +100,12 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 **Contas de exemplo com senha pública.** Existem só no banco local, para quem clonar conseguir testar. O segredo que assina as credenciais também tem um valor público no `docker compose`, pelo mesmo motivo. Os dois precisam ser trocados fora da máquina local.
 
+## Etapa 5, primeira parte: documentos e perguntas
+
+**Documentos inventados, mas coerentes com o banco.** Políticas, fichas de produto e anotações de visita, com os mesmos clientes e preços dos dados. As anotações falam de clientes de duas carteiras, para a permissão ter o que proteger. Há assuntos parecidos de propósito (várias reclamações, vários descontos), para a busca não acertar de graça.
+
+**O gabarito aponta a seção, não o trecho.** Assim a mesma pergunta serve para comparar formas diferentes de cortar os documentos.
+
+**Perguntas sem resposta.** Algumas tratam de assunto que não existe, outras de cliente de outra carteira. Medem se a busca evita mostrar o que não deve.
+
+**Dois grupos.** Um para escolher a forma de buscar e de cortar, outro guardado para conferir no fim, para não me enganar com um número ajustado às próprias perguntas.
