@@ -8,7 +8,7 @@ export class FakeLlmAdapter implements LlmPort {
     async complete({ task, user }: LlmRequest): Promise<string> {
         switch (task) {
             case 'plan':
-                return JSON.stringify({ needsData: true, needsInsights: true });
+                return JSON.stringify({ needsData: true, needsDocuments: true, needsInsights: true, onlyOwnPortfolio: true });
             case 'sql':
                 return `SELECT c.company, count(o.id) AS orders
                     FROM customers c JOIN orders o ON o.customer_id = c.id
@@ -17,7 +17,7 @@ export class FakeLlmAdapter implements LlmPort {
             case 'insights':
                 return 'Fake insight 1|Fake insight 2|Fake insight 3';
             case 'answer':
-                return `Fake answer, no model was called.\n${user}`;
+                return `Fake answer, no model was called. [1]\n${user}`;
         }
     }
 }

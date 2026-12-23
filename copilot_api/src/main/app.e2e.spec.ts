@@ -10,7 +10,7 @@ import { JwtTokenService } from "../adapters/out/auth/JwtTokenService";
 import { UserRepository } from "../core/application/ports/out/AuthPorts";
 import { User } from "../core/domain/entities/User";
 import { EmailTakenError, RefusedQueryError } from "../core/domain/errors/errors";
-import { AppModule, ASSISTANT, CACHE, DATABASE, USERS } from "./app.module";
+import { AppModule, ASSISTANT, CACHE, DATABASE, DOCUMENTS, USERS } from "./app.module";
 
 // The real HTTP application, with the model, the database and the cache replaced.
 describe("HTTP API", () => {
@@ -57,6 +57,9 @@ describe("HTTP API", () => {
     ];
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DATABASE).useValue(database)
+      .overrideProvider(DOCUMENTS).useValue({
+        search: async () => [{ title: "Doc", customerId: null, refs: ["doc#section"], content: "text", similarity: 0.9 }],
+      })
       .overrideProvider(ASSISTANT).useValue(new CopilotAssistant(new FakeLlmAdapter()))
       .overrideProvider(CACHE).useValue({ get: async () => null, set: async () => {} })
       .overrideProvider(USERS).useValue(repository)
@@ -133,7 +136,9 @@ describe("HTTP API", () => {
       const response = await ask(await tokenFor("carla@example.com")).expect(200).expect("Content-Type", /text\/event-stream/);
 
       expect(events(response.text)[0]).toMatchObject({ type: "progress" });
-      expect(lastEvent(response.text)).toMatchObject({ type: "done", data: { insights: expect.any(Array) } });
+      expect(lastEvent(response.text)).toMatchObject({
+        type: "done", data: { insights: expect.any(Array), sources: [{ number: 1, ref: "doc#section" }] },
+      });
     });
 
     it("gives each of two simultaneous requests its own data", async () => {

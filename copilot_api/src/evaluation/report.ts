@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { E5Embedder, EMBEDDING_MODEL } from '../adapters/out/ai/E5Embedder';
 import { PostgresKnowledgeRepository } from '../adapters/out/persistence/PostgresKnowledgeRepository';
 import { measure, Metrics } from '../core/application/services/retrievalMetrics';
-import { ASKERS, CHOSEN, CHUNKINGS, index, managerOfCustomer, METHODS, questions, run } from './retrieval';
+import { ASKERS, CHUNKINGS, index, managerOfCustomer, METHODS, questions, run } from './retrieval';
+import { CHOSEN } from '../core/application/services/DocumentSearch';
 
 // Indexes the documents both ways, compares the searches and writes docs/medicao-busca.md.
 const local = (role: string) => `postgresql://${role}:${role}@localhost:5434/copilot`;
@@ -38,7 +39,8 @@ async function main() {
     // Failures are listed for the "escolha" group only: looking at the others would spend them.
     const shown = (await run(repository, embedder, CHOSEN.chunking, CHOSEN.method, tuning)).filter(r => r.expected.length > 0);
     const right = (r: (typeof shown)[number], refs: string[] | undefined) => refs?.some(x => r.expected.includes(x)) ?? false;
-    const missed = shown.filter(r => !r.returned.some(refs => right(r, refs)));
+    // The report measures the first 5, though the application sends more.
+    const missed = shown.filter(r => !r.returned.slice(0, 5).some(refs => right(r, refs)));
     const notFirst = shown.filter(r => !missed.includes(r) && !right(r, r.returned[0]));
     const best = Math.max(...table.map(t => t.metrics.mrr));
 

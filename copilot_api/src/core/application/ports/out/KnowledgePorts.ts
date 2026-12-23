@@ -18,6 +18,11 @@ export interface Chunk {
     content: string;
 }
 
+export interface Passage extends Chunk {
+    /** Cosine similarity between the question and the passage. It orders meaning, it does not prove relevance. */
+    similarity: number;
+}
+
 export interface KnowledgeRepository {
     replaceAll(chunking: Chunking, chunks: (Chunk & { embedding: number[] })[]): Promise<void>;
     /** Best passages first, among those this viewer is allowed to read. */
@@ -27,5 +32,5 @@ export interface KnowledgeRepository {
         question: string;
         embedding: number[];
         limit: number;
-    }): Promise<Chunk[]>;
+    }): Promise<Passage[]>;
 }

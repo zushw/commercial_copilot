@@ -136,3 +136,33 @@ Anotados em 23/12/2026. Um entrevistador pode achar qualquer um deles.
 
 **Um detalhe a observar.** Os trechos de tamanho fixo têm em média o dobro de texto dos trechos por seção (321 contra 157 caracteres). Cinco deles levam mais texto ao modelo, o que favorece esse corte na conta "entre os 5".
 
+## Etapa 6, primeira parte: responder com fonte
+
+**Duas fontes.** O modelo decide se a pergunta precisa do banco, dos documentos ou dos dois. Quando são os dois, são consultados ao mesmo tempo, porque um não depende do outro. O ganho de tempo ainda não foi medido.
+
+**Só com base no que recebeu.** O modelo é instruído a responder apenas com os dados e os trechos e, se não bastarem, dizer que não sabe. Antes ele dava conselho geral com o que sabia; isso deixou de acontecer. A instrução não é garantia: a medição vem na segunda parte.
+
+**Sem corte de nota, por enquanto.** Não há um valor recomendado que sirva para qualquer caso: a documentação do modelo diz que as notas ficam entre 0,7 e 1 e que o que importa é a ordem. Cada fonte já vem com a nota. Depois de analisar muitos casos, escolhemos um mínimo abaixo do qual o modelo nem é chamado. Isso poupa a chamada da resposta; a chamada que decide as fontes continua.
+
+**Citação conferida pelo programa.** O modelo cita por número, e o programa traduz para documento e seção. Um número que não foi entregue é apagado. Isso impede fonte inventada, mas não impede que o modelo cite um trecho que não sustenta a frase.
+
+**Indexação separada.** Um serviço próprio prepara os documentos e termina antes de a API subir. Só ele pode gravar na tabela de trechos; a API continua só lendo.
+
+**Imagem maior.** A biblioteca do modelo não roda em Alpine, então a imagem passou para Debian e ficou com cerca de 1,6 GB, a maior parte em bibliotecas. Reduzir isso é uma tarefa em aberto.
+
+**Dez trechos, não cinco.** Com 5, o trecho certo chegava ao modelo em 31 das 35 perguntas; com 8 ou 10, em 33; com 15, em 34, quase dobrando o texto em relação a 8. O mercado varia: a Amazon manda 5 por padrão, a OpenAI devolve 10, e a Anthropic mediu 20 como o melhor em bases maiores que esta. Fiquei com 10, cerca de 1.600 caracteres por pergunta, o dobro de antes. A pergunta do abatimento para cliente antigo passou a ser respondida.
+
+**Aviso de carteira escrito pelo programa.** Quando um gerente pergunta pela empresa ou por outro gerente, a instrução ao modelo para avisar que só vê a própria carteira falhou no teste (ele disse que "a empresa recebeu 191 pedidos"). Agora o modelo só classifica a pergunta, e o programa escreve o aviso. No teste, o aviso apareceu em 3 das 4 perguntas de fora da carteira que foram respondidas, e em nenhuma das 3 normais. Faltou em "clientes do gerente 3"; ajustei a instrução para citar gerente por nome ou número, e essa passou a ser classificada certo. O limite diário do Groq acabou antes de eu testar se o ajuste criou avisos indevidos.
+
+**Visto no teste e ainda sem solução.** A consulta escrita pelo modelo muda de uma vez para outra: a contagem de pedidos da mesma carteira veio 191 e depois 201, e uma consulta falhou por usar uma coluna que não existe. A medição das respostas precisa cobrir isso.
+
+O limite gratuito do Groq para este modelo é de 100 pedidos por dia, confirmado pela própria mensagem de erro. Cada pergunta usa de 2 a 4.
+
+**Marca de alcance, no sentido inverso.** Em vez de tentar reconhecer a pergunta geral (e esquecer o aviso quando o modelo errava), toda resposta de gerente que use pedidos ou anotações de visita termina com "Alcance: apenas a sua carteira.", a não ser que a pergunta fale claramente do trabalho da própria pessoa ("meus clientes"). Se o modelo errar agora, o erro é uma marca a mais, e não uma a menos. Não testado com modelo de verdade.
+
+**Modelos de reserva.** O programa tenta o `gpt-oss-120b`, depois o `qwen3.8-27b` e depois o `gpt-oss-20b`, cada um com sua cota diária. Só troca quando o modelo está indisponível (limite, erro do servidor ou falta de conexão), nunca pelo que respondeu. A resposta registra quais modelos a escreveram. Para medir, define-se um só em `GROQ_MODEL`. Os dois de reserva foram pouco testados: só na classificação da pergunta.
+
+**Reordenador: medido e descartado.** Um segundo modelo (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, 119 MB) reordenava os 20 primeiros trechos, para mandar só 5. Nas 35 perguntas: certo entre os 5 em 32 (sem ele, 31; mandando 10, 33) e em primeiro em 20 (sem ele, 23). Custou mais 0,46 s por pergunta na mediana (0,95 s no pior caso em 20) e cerca de 250 MB de memória. Mandar 10 trechos é melhor e não custa tempo na busca. Os tempos foram medidos num computador com outros trabalhos rodando.
+
+**Teste com o sistema rodando.** Com a cota do modelo principal esgotada, o programa passou para o `qwen` e, quando este atingiu o limite por minuto, para o `gpt-oss-20b`. A marca de alcance apareceu onde devia e não apareceu onde não devia, em 6 perguntas. As consultas ao banco escritas pelos dois modelos de reserva funcionaram (3 de cada).
+

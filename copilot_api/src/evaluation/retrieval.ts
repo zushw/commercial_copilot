@@ -2,16 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDocuments, loadQuestions, Question } from '../adapters/out/knowledge/loadKnowledge';
 import { Chunking, EmbedderPort, KnowledgeRepository, SearchMethod } from '../core/application/ports/out/KnowledgePorts';
-import { chunkDocuments } from '../core/application/services/chunking';
+import { indexDocuments, PASSAGES } from '../core/application/services/DocumentSearch';
 import { Outcome } from '../core/application/services/retrievalMetrics';
 import { Viewer } from '../core/domain/entities/Viewer';
 
 export const KNOWLEDGE = join(__dirname, '../../knowledge');
 export const CHUNKINGS: Chunking[] = ['section', 'fixed'];
 export const METHODS: SearchMethod[] = ['meaning', 'words', 'hybrid'];
-
-/** The configuration the application uses, chosen from docs/medicao-busca.md. */
-export const CHOSEN = { chunking: 'section', method: 'hybrid' } as const;
 
 export const ASKERS: Record<Question['asker'], Viewer> = {
     carla: { managerId: '3', role: 'PORTFOLIO_MANAGER' },
@@ -27,11 +24,8 @@ export const managerOfCustomer = (customerId: number) => managers.get(customerId
 
 export const questions = () => loadQuestions(KNOWLEDGE);
 
-export async function index(repository: KnowledgeRepository, embedder: EmbedderPort, chunking: Chunking): Promise<number> {
-    const chunks = chunkDocuments(loadDocuments(KNOWLEDGE), chunking);
-    const embeddings = await embedder.embedPassages(chunks.map(chunk => chunk.content));
-    await repository.replaceAll(chunking, chunks.map((chunk, i) => ({ ...chunk, embedding: embeddings[i]! })));
-    return chunks.length;
+export function index(repository: KnowledgeRepository, embedder: EmbedderPort, chunking: Chunking): Promise<number> {
+    return indexDocuments(loadDocuments(KNOWLEDGE), embedder, repository, chunking);
 }
 
 export interface Result extends Outcome {
@@ -46,7 +40,7 @@ export async function run(
     for (const question of set) {
         const embedding = await embedder.embedQuestion(question.question);
         const chunks = await repository.search(ASKERS[question.asker], {
-            chunking, method, embedding, question: question.question, limit: 5,
+            chunking, method, embedding, question: question.question, limit: PASSAGES,
         });
         results.push({
             question,

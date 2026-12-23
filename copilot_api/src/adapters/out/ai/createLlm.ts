@@ -1,7 +1,18 @@
 import { LlmPort } from "../../../core/application/ports/out/LlmPort";
 import { ClaudeAdapter } from "./ClaudeAdapter";
 import { FakeLlmAdapter } from "./FakeLlmAdapter";
+import { FallbackLlm } from "./FallbackLlm";
 import { GroqAdapter } from "./GroqAdapter";
+
+// In order of preference. Each model has its own daily limit on the free plan.
+const GROQ_MODELS = 'openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b';
+
+/** One name in GROQ_MODEL uses only that model, as a measurement needs; several form a fallback chain. */
+function groq(apiKey: string, list: string): LlmPort {
+    const names = list.split(',').map(name => name.trim()).filter(Boolean);
+    if (names.length === 1) return new GroqAdapter(apiKey, names[0]);
+    return new FallbackLlm(names.map(name => ({ name, llm: new GroqAdapter(apiKey, name, 0) })));
+}
 
 /** Chooses the provider from the environment variables. */
 export function createLlm(env: NodeJS.ProcessEnv): LlmPort {
@@ -15,7 +26,7 @@ export function createLlm(env: NodeJS.ProcessEnv): LlmPort {
 
     switch (provider) {
         case 'groq':
-            return new GroqAdapter(required('GROQ_API_KEY'), env.GROQ_MODEL || undefined);
+            return groq(required('GROQ_API_KEY'), env.GROQ_MODEL || GROQ_MODELS);
         case 'claude':
             return new ClaudeAdapter(required('ANTHROPIC_API_KEY'), env.ANTHROPIC_MODEL || undefined);
         case 'fake':

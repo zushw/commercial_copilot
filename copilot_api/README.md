@@ -27,7 +27,7 @@ To try it without any key, set `LLM_PROVIDER=fake`: the whole flow runs against 
 
 | `LLM_PROVIDER` | Needs | Default model |
 |---|---|---|
-| `groq` | `GROQ_API_KEY`, free plan with daily limits | `openai/gpt-oss-120b` (`GROQ_MODEL`) |
+| `groq` | `GROQ_API_KEY`, free plan with daily limits | `openai/gpt-oss-120b`, falling back to `qwen/qwen3.8-27b` and `openai/gpt-oss-20b` when one is unavailable (`GROQ_MODEL`) |
 | `claude` | `ANTHROPIC_API_KEY`, paid | `claude-haiku-5-5` (`ANTHROPIC_MODEL`) |
 | `fake` | nothing | |
 
@@ -93,4 +93,14 @@ npm run evaluate
 It downloads the embedding model on the first run (about 120 MB, into `.models/`), indexes the documents of [knowledge](knowledge) both ways and rewrites [docs/medicao-busca.md](../docs/medicao-busca.md). The quality test also needs `TEST_INDEXER_DATABASE_URL=postgresql://copilot_indexer:copilot_indexer@localhost:5434/copilot`.
 
 A database created before this step needs `docker compose down -v`.
+
+## Documents
+
+`docker compose up` indexes [knowledge](knowledge) before starting the API. Running the API outside Docker needs the index first:
+
+```bash
+INDEXER_DATABASE_URL=postgresql://copilot_indexer:copilot_indexer@localhost:5434/copilot npm run index
+```
+
+After editing a document, run it again (or `docker compose up -d --build`). Cached answers last one hour.
 

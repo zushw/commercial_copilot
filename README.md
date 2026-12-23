@@ -29,13 +29,15 @@ The model writes SQL, and a prompt can be manipulated, so **the permission does 
 
 The attacks are tests against a real PostgreSQL: [PostgresDatabaseAdapter.spec.ts](copilot_api/src/adapters/out/persistence/PostgresDatabaseAdapter.spec.ts) and [assertSafeQuery.spec.ts](copilot_api/src/adapters/out/persistence/assertSafeQuery.spec.ts). This does **not** prevent prompt injection: it limits what an injected prompt can reach. What is still open is mapped in the [plan](PLANO.md).
 
-## Search over documents
+## Answers from documents, with their source
 
-The retrieval half of a RAG: finding, among policies, product sheets and visit notes, the passages that answer a question. It is **not yet used by the API** (that is stage 6).
+The assistant also answers from the company documents (policies, product sheets, visit notes). The model decides whether a question needs the database, the documents or both; when both, they are consulted at the same time.
 
+- The answer cites passages by number, and the response lists them as `sources`. The names are filled in by the code, and a number the model was not given is removed.
+- It is instructed to answer only from what it was given and to say it does not know otherwise. **How often it gets this right is not measured yet.**
 - Embeddings come from `multilingual-e5-small`, running locally; search by meaning and by words (PostgreSQL) are combined.
 - Visit notes follow the same row level security as their customer.
-- Quality is measured on 40 questions with an answer key, comparing two ways of cutting the documents and three searches: [results](docs/medicao-busca.md) (in Portuguese). A test fails if quality drops.
+- Search quality is measured on 40 questions with an answer key: [results](docs/medicao-busca.md) (in Portuguese). A test fails if it drops.
 
 ## Architecture decisions
 
