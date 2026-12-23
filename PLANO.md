@@ -1,6 +1,6 @@
 # Plano de evolução do Commercial Copilot
 
-Situação: **aprovado em 23/12/2026.** Etapa 1 feita ([PR 1](https://github.com/zushw/commercial_copilot/pull/1)); etapa 2 feita ([PR 2](https://github.com/zushw/commercial_copilot/pull/2)); etapa 3 feita ([PR 3](https://github.com/zushw/commercial_copilot/pull/3)); etapa 4 em andamento, em duas partes.
+Situação: **aprovado em 23/12/2026.** Etapa 1 feita ([PR 1](https://github.com/zushw/commercial_copilot/pull/1)); etapa 2 feita ([PR 2](https://github.com/zushw/commercial_copilot/pull/2)); etapa 3 feita ([PR 3](https://github.com/zushw/commercial_copilot/pull/3)); etapa 4 feita em duas partes (NestJS; login e papéis).
 
 ## O que o projeto passa a ser
 
@@ -126,10 +126,22 @@ A regra de trabalho: partir do princípio de que o modelo pode ser enganado e ga
 | A consulta tenta gravar, trocar de gerente ou ler tabelas internas | Barrada pela análise da consulta e pelo banco | Etapa 3 |
 | O modelo é convencido a responder bobagem, sair do assunto ou inventar desconto | Aberto | Etapas 5 e 6: responder só com base em documento, recusar sem base e medir isso |
 | Um documento ou anotação traz uma ordem escondida | Ainda não existe (não há documentos) | Etapa 5: documento malicioso no conjunto de teste |
-| Alguém usa a senha fixa do código público e se passa pelo gerente | Aberto | Etapa 4: login real |
-| Mensagem de erro interna enviada a quem perguntou revela detalhes | Aberto | Etapa 4 |
-| Pergunta enorme ou muitas perguntas esgotam o limite do modelo | Aberto | Etapa 4: tamanho máximo da pergunta e limite de pedidos por usuário |
+| Alguém usa a senha fixa do código público e se passa pelo gerente | Feito | Etapa 4: login real |
+| Mensagem de erro interna enviada a quem perguntou revela detalhes | Feito | Etapa 4 |
+| Pergunta enorme ou muitas perguntas esgotam o limite do modelo | Feito | Etapa 4: tamanho máximo da pergunta e limite de pedidos por usuário |
 | Ordem escondida faz a resposta trazer um endereço que envia dados para fora, quando houver tela | Ainda não há tela | Quando houver tela: não renderizar imagem nem link vindo do modelo |
+
+## Paralelismo: onde vale a pena
+
+Intenção do projeto: responder mais rápido fazendo ao mesmo tempo o que não depende um do outro. A fila em memória saiu na etapa 4 porque as três tarefas de então dependiam uma da outra. Paralelismo não precisa de fila: basta disparar as chamadas juntas e esperar todas.
+
+| Onde | O que roda junto | Etapa |
+|---|---|---|
+| Pergunta que precisa de dados e de documentos ("esse cliente comprou menos; o que a política permite oferecer?") | Consultar o banco e buscar nos documentos | 6 |
+| Conclusões e resposta, se a resposta deixar de usar as conclusões | Gerar as duas a partir dos dados. Muda o que a resposta diz, então só com a medição para comparar | 6, a avaliar |
+| Preparar vários documentos para a busca | Lotes em paralelo, com limite | 5 |
+
+Para mostrar: tempo de resposta antes e depois, medido. Cuidado: o plano gratuito do Groq limita pedidos por minuto.
 
 ## Fora do plano
 

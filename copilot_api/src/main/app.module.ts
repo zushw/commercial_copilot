@@ -1,4 +1,13 @@
 import { Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthController } from '../adapters/in/http/AuthController';
+import { TOKENS } from '../adapters/in/http/guards';
+import { Argon2PasswordHasher } from '../adapters/out/auth/Argon2PasswordHasher';
+import { JwtTokenService } from '../adapters/out/auth/JwtTokenService';
+import { PostgresUserRepository } from '../adapters/out/persistence/PostgresUserRepository';
+import { PasswordHasher, TokenService, UserRepository } from '../core/application/ports/out/AuthPorts';
+import { CreateUserUseCase } from '../core/application/use-cases/CreateUserUseCase';
+import { LoginUseCase } from '../core/application/use-cases/LoginUseCase';
 import { CopilotController } from '../adapters/in/http/CopilotController';
 import { HealthController } from '../adapters/in/http/HealthController';
 import { createLlm } from '../adapters/out/ai/createLlm';
@@ -14,6 +23,8 @@ import { ProcessCopilotQueryUseCase } from '../core/application/use-cases/Proces
 export const DATABASE = Symbol('DatabasePort');
 export const ASSISTANT = Symbol('AssistantPort');
 export const CACHE = Symbol('CachePort');
+export const USERS = Symbol('UserRepository');
+export const HASHER = Symbol('PasswordHasher');
 
 const required = (name: string) => {
     const value = process.env[name];
@@ -23,7 +34,9 @@ const required = (name: string) => {
 
 /** The only place where NestJS meets the core: its classes carry no framework decorators. */
 @Module({
-    controllers: [CopilotController, HealthController],
+    // Default limit per user and route. Counted in memory, so it is per instance.
+    imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }])],
+    controllers: [AuthController, CopilotController, HealthController],
     providers: [
         { provide: DATABASE, useFactory: () => new PostgresDatabaseAdapter(required('DATABASE_URL')) },
         { provide: ASSISTANT, useFactory: () => new CopilotAssistant(createLlm(process.env)) },
@@ -34,6 +47,20 @@ const required = (name: string) => {
                 await redis.connect();
                 return redis;
             },
+        },
+        { provide: USERS, useFactory: () => new PostgresUserRepository(required('AUTH_DATABASE_URL')) },
+        { provide: HASHER, useFactory: () => new Argon2PasswordHasher() },
+        { provide: TOKENS, useFactory: () => new JwtTokenService(required('JWT_SECRET')) },
+        {
+            provide: LoginUseCase,
+            useFactory: (users: UserRepository, hasher: PasswordHasher, tokens: TokenService) =>
+                new LoginUseCase(users, hasher, tokens),
+            inject: [USERS, HASHER, TOKENS],
+        },
+        {
+            provide: CreateUserUseCase,
+            useFactory: (users: UserRepository, hasher: PasswordHasher) => new CreateUserUseCase(users, hasher),
+            inject: [USERS, HASHER],
         },
         {
             provide: ProcessCopilotQueryUseCase,

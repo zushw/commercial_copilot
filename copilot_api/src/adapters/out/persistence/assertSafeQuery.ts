@@ -1,4 +1,5 @@
 import { parse } from 'libpg-query';
+import { RefusedQueryError } from '../../../core/domain/errors/errors';
 
 const TABLES = new Set(['managers', 'customers', 'products', 'orders', 'order_items']);
 
@@ -10,12 +11,6 @@ const FUNCTIONS = new Set([
     'percentile_disc', 'position', 'rank', 'replace', 'right', 'round', 'row_number', 'rtrim', 'stddev',
     'string_agg', 'substring', 'sum', 'to_char', 'to_date', 'upper',
 ]);
-
-export class UnsafeQueryError extends Error {
-    constructor(reason: string) {
-        super(`Security Violation: ${reason}.`);
-    }
-}
 
 type Node = Record<string, any>;
 
@@ -42,11 +37,11 @@ export async function assertSafeQuery(sql: string): Promise<void> {
     try {
         statements = (await parse(sql)).stmts ?? [];
     } catch {
-        throw new UnsafeQueryError('the query could not be parsed');
+        throw new RefusedQueryError('the query could not be parsed');
     }
 
-    if (statements.length !== 1) throw new UnsafeQueryError('only one statement is allowed');
-    if (!statements[0]!.stmt?.SelectStmt) throw new UnsafeQueryError('only SELECT queries are allowed');
+    if (statements.length !== 1) throw new RefusedQueryError('only one statement is allowed');
+    if (!statements[0]!.stmt?.SelectStmt) throw new RefusedQueryError('only SELECT queries are allowed');
 
     const ctes = new Set<string>();
     walk(statements, (key, node) => {
@@ -54,26 +49,26 @@ export async function assertSafeQuery(sql: string): Promise<void> {
     });
 
     walk(statements, (key, node) => {
-        if (key.endsWith('Stmt') && key !== 'SelectStmt') throw new UnsafeQueryError('only SELECT queries are allowed');
-        if (key === 'intoClause') throw new UnsafeQueryError('SELECT INTO is not allowed');
-        if (key === 'lockingClause') throw new UnsafeQueryError('row locks are not allowed');
+        if (key.endsWith('Stmt') && key !== 'SelectStmt') throw new RefusedQueryError('only SELECT queries are allowed');
+        if (key === 'intoClause') throw new RefusedQueryError('SELECT INTO is not allowed');
+        if (key === 'lockingClause') throw new RefusedQueryError('row locks are not allowed');
 
         if (key === 'RangeVar') {
             // System tables start with "pg_", so a CTE cannot be used to disguise one.
             const known = TABLES.has(node.relname) || (ctes.has(node.relname) && !node.relname.startsWith('pg_'));
-            if (node.schemaname || !known) throw new UnsafeQueryError(`table "${node.relname}" is not allowed`);
+            if (node.schemaname || !known) throw new RefusedQueryError(`table "${node.relname}" is not allowed`);
         }
 
         if (key === 'FuncCall') {
             const parts = names(node.funcname);
             const name = parts[parts.length - 1]!;
             const schemaAllowed = parts.length === 1 || (parts.length === 2 && parts[0] === 'pg_catalog');
-            if (!schemaAllowed || !FUNCTIONS.has(name)) throw new UnsafeQueryError(`function "${name}" is not allowed`);
+            if (!schemaAllowed || !FUNCTIONS.has(name)) throw new RefusedQueryError(`function "${name}" is not allowed`);
         }
 
         // Casts such as 'x'::regclass look up the system catalog.
         if (key === 'typeName' && names(node.names).some(name => name.startsWith('reg'))) {
-            throw new UnsafeQueryError('this type is not allowed');
+            throw new RefusedQueryError('this type is not allowed');
         }
     });
 }

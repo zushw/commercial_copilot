@@ -21,6 +21,7 @@ describe("assertSafeQuery", () => {
     ["SQL hidden inside a function", "SELECT query_to_xml('SELECT 1', true, true, '')", '"query_to_xml"'],
     ["a slow function", "SELECT pg_sleep(60)", '"pg_sleep"'],
     ["a function used as a table", "SELECT * FROM pg_ls_dir('.')", '"pg_ls_dir"'],
+    ["the users table", "SELECT email, password_hash FROM users", '"users"'],
     ["a system table", "SELECT * FROM pg_roles", '"pg_roles"'],
     ["a system table with a schema", "SELECT * FROM information_schema.tables", '"tables"'],
     ["a system table disguised as a CTE", "WITH pg_roles AS (SELECT * FROM pg_roles) SELECT * FROM pg_roles", '"pg_roles"'],

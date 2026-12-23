@@ -44,4 +44,5 @@ jobs:
       - run: npm test
         env:
           TEST_DATABASE_URL: postgresql://copilot_reader:copilot_reader@localhost:5432/copilot
+          TEST_AUTH_DATABASE_URL: postgresql://copilot_auth:copilot_auth@localhost:5432/copilot
       - run: docker build -t copilot-api .
